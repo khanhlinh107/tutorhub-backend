@@ -36,6 +36,7 @@ public class SecurityConfig {
 
     private static final String[] PUBLIC_PATHS = {
             "/api/health",
+            "/api/public/**",
             "/actuator/health",
             "/v3/api-docs/**",
             "/swagger-ui/**",
@@ -59,7 +60,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/switch-organization", "/api/users/me").authenticated()
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("SUPER_ADMIN")
-                        .requestMatchers("/api/organization/**", "/api/teachers/**", "/api/rooms/**").hasRole("OWNER")
+                        .requestMatchers("/api/organization/**", "/api/teachers/**", "/api/rooms/**",
+                                "/api/registrations/**").hasRole("OWNER")
                         .requestMatchers(HttpMethod.GET, "/api/students", "/api/students/*")
                         .hasAnyRole("OWNER", "TEACHER", "PARENT", "STUDENT")
                         .requestMatchers(HttpMethod.GET, "/api/classes", "/api/classes/*", "/api/classes/*/enrollments")

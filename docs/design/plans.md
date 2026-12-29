@@ -1,6 +1,6 @@
 # Gói cước Free, Premium, Business
 
-Đây là tiền đơn vị trả cho TutorHub, tách biệt với học phí phụ huynh trả cho đơn vị ([tuition.md](tuition.md)). Trạng thái: đã có bảng dữ liệu, kích hoạt gói bằng tay, chặn giáo viên, phòng học (sprint 2) và giới hạn số lớp, số học sinh (sprint 3). Các chức năng Premium sẽ được chặn khi làm chức năng tương ứng.
+Đây là tiền đơn vị trả cho TutorHub, tách biệt với học phí phụ huynh trả cho đơn vị ([tuition.md](tuition.md)). Trạng thái: đã có bảng dữ liệu, kích hoạt gói bằng tay, chặn giáo viên, phòng học (sprint 2), giới hạn số lớp, số học sinh và nhập Excel (sprint 3). Các chức năng Premium sẽ được chặn khi làm chức năng tương ứng.
 
 ## 1. Ba gói
 
@@ -47,7 +47,7 @@ Chức năng không liệt kê ở trên (tuyển sinh trực tuyến, cổng h�
 | Chỗ dễ nhầm | Cách hiểu trong thiết kế này |
 |---|---|
 | Nhắc học phí và thông báo Zalo, email | Nhắc học phí miễn phí ở mọi kênh, kể cả Zalo và email. Premium mở email, Zalo cho các thông báo khác như đổi lịch, giao bài, có điểm |
-| Email hệ thống | Xác minh tài khoản, OTP, đặt lại mật khẩu và lời mời luôn được gửi |
+| Email hệ thống | Xác minh tài khoản, OTP, đặt lại mật khẩu, lời mời, xác nhận và kết quả đăng ký học luôn được gửi |
 | Đối soát và báo cáo đối soát nâng cao | Free vẫn xem và xử lý từng giao dịch lệch, xem tổng thực thu và công nợ. Premium thêm báo cáo theo kỳ, theo lớp |
 | Điểm và biểu đồ | Free vẫn xem điểm, nhận xét và dữ liệu chuyên cần. Premium thêm biểu đồ. Phụ huynh, học sinh được hưởng theo gói của đơn vị |
 | Phân quyền nhân sự | Mời, khóa và phân công giáo viên theo lớp. Không gồm việc tự tạo vai trò mới |
@@ -136,6 +136,6 @@ Tiền mua gói không đi vào bảng `payments`, vì bảng đó chỉ chứa 
 | Khi nào | Việc |
 |---|---|
 | Sprint 2 (xong) | Hai bảng trên, bộ kiểm tra gói dùng chung, chặn giáo viên và phòng, màn SUPER_ADMIN kích hoạt gói |
-| Sprint 3 | Giới hạn lớp và học sinh (xong), chặn nhập Excel |
+| Sprint 3 | Giới hạn lớp và học sinh, chặn nhập Excel (xong) |
 | Sprint 8 | Hủy gói, trang giá, chặn biểu đồ, báo cáo và thông báo |
 | Sau MVP | Trắc nghiệm tự chấm, nhiều cơ sở, lương giáo viên, tự động thu tiền gói |

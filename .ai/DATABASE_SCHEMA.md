@@ -5,10 +5,11 @@
 | V1 | `V1__init.sql` | Baseline table `app_metadata(meta_key PK, meta_value, created_at)` |
 | V2 | `V2__accounts_organizations_plans.sql` | `organizations`, `users`, `memberships`, `invitations`, `rooms`, `refresh_tokens`, `auth_tokens`, `audit_events`, `plans` (seeded), `subscriptions` |
 | V3 | `V3__students_classes_enrollments.sql` | `students`, `guardians`, `student_guardians`, `classes`, `class_teachers`, `enrollments`; `invitations.student_id`, `guardian_id` |
+| V4 | `V4__registration_requests.sql` | `registration_requests`; `classes.enrollment_open`, `enrollment_info` |
 
 Target design for all modules: [docs/design/erd.md](../docs/design/erd.md);
 `plans` and `subscriptions` are in [docs/design/plans.md](../docs/design/plans.md).
 
-`active_marker` is TRUE for the current row and NULL for history; it backs the "only one current row" constraints.
+`active_marker` is TRUE for the current row and NULL for history; it backs the "only one current row" constraints. `registration_requests.open_marker` does the same for requests that still wait.
 
 Rules: UUID primary keys, `org_id` on tenant data with index, money as DECIMAL, never edit an applied migration.

@@ -22,12 +22,16 @@ public final class ClassDtos {
 
     /** The class is full when {@code activeStudents} reaches {@code capacity}. */
     public record ClassResponse(UUID id, String name, String subject, int capacity, long activeStudents,
-            ClassStatus status, List<AssignedTeacher> teachers) {
+            ClassStatus status, List<AssignedTeacher> teachers, Admissions admissions) {
 
         public static ClassResponse of(StudyClass c, long activeStudents, List<AssignedTeacher> teachers) {
             return new ClassResponse(c.getId(), c.getName(), c.getSubject(), c.getCapacity(), activeStudents,
-                    c.getStatus(), teachers);
+                    c.getStatus(), teachers, new Admissions(c.isEnrollmentOpen(), c.getEnrollmentInfo()));
         }
+    }
+
+    /** Whether the class is on the public admissions page, and what families read there. */
+    public record Admissions(@NotNull Boolean open, @Size(max = 1000) String info) {
     }
 
     /** {@code id} is the membership id, the same id as in the teacher list. */
@@ -48,7 +52,8 @@ public final class ClassDtos {
     }
 
     /** The details always change together; a missing part keeps its current value. */
-    public record UpdateClassRequest(@Valid ClassDetails details, ClassStatus status) {
+    public record UpdateClassRequest(@Valid ClassDetails details, ClassStatus status,
+            @Valid Admissions admissions) {
     }
 
     /** {@code teacherId} is the membership id of a teacher or of the owner. */

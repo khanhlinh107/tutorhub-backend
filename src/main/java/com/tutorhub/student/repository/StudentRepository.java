@@ -3,6 +3,7 @@ package com.tutorhub.student.repository;
 import com.tutorhub.student.entity.ProfileStatus;
 import com.tutorhub.student.entity.Student;
 import jakarta.persistence.LockModeType;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -13,6 +14,8 @@ public interface StudentRepository extends JpaRepository<Student, UUID>, JpaSpec
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Student> findForUpdateByIdAndOrgId(UUID id, UUID orgId);
+
+    List<Student> findByOrgId(UUID orgId);
 
     Optional<Student> findByOrgIdAndCode(UUID orgId, String code);
 

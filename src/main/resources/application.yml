@@ -8,6 +8,11 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate
+  servlet:
+    multipart:
+      # Same limit as StudentSheet.MAX_BYTES; the request also carries the form boundaries
+      max-file-size: 1MB
+      max-request-size: 1100KB
   flyway:
     enabled: true
     locations: classpath:db/migration

@@ -46,6 +46,7 @@ Sau khi thấy log `Started TutorhubBackendApplication`, mở:
 - Email không được gửi thật mà in ra console, bắt đầu bằng `[DEV EMAIL]`. Mở liên kết trong đó để xác minh tài khoản hoặc nhận lời mời.
 - Để có tài khoản SUPER_ADMIN, đặt `APP_ADMIN_EMAIL` và `APP_ADMIN_PASSWORD` trước khi chạy.
 - Giáo viên và phòng học cần gói Business: đăng nhập SUPER_ADMIN, mở "Các đơn vị" để kích hoạt, rồi chủ đơn vị chọn mô hình Trung tâm.
+- Nhập học sinh từ Excel cần gói Premium trở lên. Tuyển sinh trực tuyến có ở mọi gói: mở trang của một lớp, bật "Nhận đăng ký qua mạng" rồi gửi liên kết cho phụ huynh.
 - Dữ liệu H2 mất khi tắt ứng dụng.
 
 ## Chạy với PostgreSQL
@@ -75,11 +76,12 @@ Danh sách biến môi trường xem trong [.env.example](.env.example). Không 
 ./mvnw test -DforkCount=2 -DreuseForks=true   # chạy song song, nhanh hơn
 ./mvnw test -Dtest=TenantIsolationTests,PostgresTenantIsolationTests   # cách ly giữa các đơn vị
 ./mvnw test -Dtest=EnrollmentTests,PostgresEnrollmentTests            # rút lớp giữ lịch sử, lớp đầy
+./mvnw test -Dtest=RegistrationTests,StudentImportTests               # tuyển sinh không trùng, file Excel lỗi báo từng dòng
 ./mvnw package     # tạo target/tutorhub-backend-0.0.1-SNAPSHOT.jar
 java -jar target/tutorhub-backend-0.0.1-SNAPSHOT.jar
 ```
 
-Test cách ly, ghi danh và phân quyền hồ sơ chạy trên cả H2 và PostgreSQL thật. PostgreSQL dùng cho test được tải tự động, không cần cài.
+Test cách ly, ghi danh, tuyển sinh, nhập Excel và phân quyền hồ sơ chạy trên cả H2 và PostgreSQL thật. PostgreSQL dùng cho test được tải tự động, không cần cài.
 
 ## Cấu trúc thư mục
 
@@ -91,15 +93,16 @@ src/main/java/com/tutorhub
 ├── auth/                # đăng ký, đăng nhập, phiên, đặt lại mật khẩu
 ├── organization/        # đơn vị, thành viên, lời mời, AccessService
 ├── teacher/  room/      # giáo viên, phòng học (Trung tâm)
-├── student/             # hồ sơ học sinh, phụ huynh, liên kết, mời tài khoản
+├── student/             # hồ sơ học sinh, phụ huynh, liên kết, mời tài khoản, nhập Excel
 ├── studyclass/          # lớp học, phân công giáo viên, ghi danh
+├── registration/        # trang tuyển sinh công khai, duyệt đơn đăng ký
 ├── plan/                # gói cước và quyền theo gói
 ├── admin/               # SUPER_ADMIN
 ├── audit/               # nhật ký thao tác
 └── email/               # gửi email (console hoặc SMTP)
 src/main/resources
 ├── application.yml      # profiles dev / postgres / prod
-└── db/migration/        # Flyway: V1 (baseline), V2 (tài khoản, đơn vị, gói cước), V3 (học sinh, lớp, ghi danh)
+└── db/migration/        # Flyway: V1 (baseline), V2 (tài khoản, đơn vị, gói cước), V3 (học sinh, lớp, ghi danh), V4 (tuyển sinh)
 ```
 
 Các module nghiệp vụ còn lại (schedule, attendance, billing, learning, notification, ...) sẽ được thêm dưới `com.tutorhub.<module>` theo kế hoạch.

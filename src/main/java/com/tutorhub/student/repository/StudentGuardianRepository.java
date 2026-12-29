@@ -14,6 +14,9 @@ public interface StudentGuardianRepository extends JpaRepository<StudentGuardian
     @EntityGraph(attributePaths = "guardian")
     List<StudentGuardian> findByOrgIdAndStudentIdAndActiveMarkerTrueOrderByCreatedAt(UUID orgId, UUID studentId);
 
+    @EntityGraph(attributePaths = "guardian")
+    List<StudentGuardian> findByOrgIdAndStudentIdInAndActiveMarkerTrue(UUID orgId, Collection<UUID> studentIds);
+
     @EntityGraph(attributePaths = "student")
     List<StudentGuardian> findByOrgIdAndGuardianIdInAndActiveMarkerTrueOrderByCreatedAt(UUID orgId,
             Collection<UUID> guardianIds);

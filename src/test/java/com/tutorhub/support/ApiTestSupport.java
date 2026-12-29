@@ -4,9 +4,16 @@ import com.tutorhub.auth.controller.AuthController;
 import com.tutorhub.auth.entity.User;
 import com.tutorhub.auth.repository.UserRepository;
 import jakarta.servlet.http.Cookie;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.IntFunction;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -15,8 +22,10 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import tools.jackson.databind.JsonNode;
@@ -64,11 +73,20 @@ public abstract class ApiTestSupport {
             r.setRemoteAddr(ip);
             return r;
         });
-        if (token != null) {
-            request.header("Authorization", "Bearer " + token);
-        }
         if (body != null) {
             request.contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(body));
+        }
+        return perform(request, token, cookies);
+    }
+
+    protected Result upload(String path, String token, byte[] file) {
+        return perform(MockMvcRequestBuilders.multipart(path)
+                .file(new MockMultipartFile("file", "hoc-sinh.xlsx", null, file)), token);
+    }
+
+    protected Result perform(AbstractMockHttpServletRequestBuilder<?> request, String token, Cookie... cookies) {
+        if (token != null) {
+            request.header("Authorization", "Bearer " + token);
         }
         if (cookies.length > 0) {
             request.cookie(cookies);
@@ -127,8 +145,7 @@ public abstract class ApiTestSupport {
     /** Owner of a center on the Business plan. */
     protected Account centerOwner(String orgName, Account admin) {
         Account owner = owner(orgName);
-        expect(201, post("/api/admin/organizations/" + owner.orgId() + "/subscriptions", admin.token(),
-                Map.of("plan", "BUSINESS", "months", 1)));
+        activate(admin, owner, "BUSINESS");
         expect(200, patch("/api/organization", owner.token(), Map.of("model", "CENTER")));
         return owner;
     }
@@ -176,6 +193,32 @@ public abstract class ApiTestSupport {
             throw new AssertionError("Expected HTTP " + status + " but got " + result);
         }
         return result;
+    }
+
+    protected void activate(Account admin, Account owner, String plan) {
+        expect(201, post("/api/admin/organizations/" + owner.orgId() + "/subscriptions", admin.token(),
+                Map.of("plan", plan, "months", 1)));
+    }
+
+    /** Starts every call at the same moment, so they really compete. */
+    protected static List<Result> together(int count, IntFunction<Result> action) throws Exception {
+        CountDownLatch start = new CountDownLatch(1);
+        try (ExecutorService pool = Executors.newFixedThreadPool(count)) {
+            List<Future<Result>> futures = new ArrayList<>();
+            for (int i = 0; i < count; i++) {
+                int index = i;
+                futures.add(pool.submit(() -> {
+                    start.await();
+                    return action.apply(index);
+                }));
+            }
+            start.countDown();
+            List<Result> results = new ArrayList<>();
+            for (Future<Result> future : futures) {
+                results.add(future.get());
+            }
+            return results;
+        }
     }
 
     protected static UUID uuid(JsonNode node) {

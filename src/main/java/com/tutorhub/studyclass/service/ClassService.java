@@ -12,6 +12,7 @@ import com.tutorhub.organization.repository.MembershipRepository;
 import com.tutorhub.organization.service.OrganizationService;
 import com.tutorhub.plan.entity.Feature;
 import com.tutorhub.plan.service.PlanService;
+import com.tutorhub.studyclass.dto.ClassDtos.Admissions;
 import com.tutorhub.studyclass.dto.ClassDtos.AssignedTeacher;
 import com.tutorhub.studyclass.dto.ClassDtos.ClassDetails;
 import com.tutorhub.studyclass.dto.ClassDtos.ClassResponse;
@@ -63,8 +64,7 @@ public class ClassService {
             Set<UUID> visible = classTeachers.findVisibleClassIds(user.orgId(), user.membershipId());
             found = found.stream().filter(c -> visible.contains(c.getId())).toList();
         }
-        Map<UUID, Long> sizes = enrollments.countActiveByClass(user.orgId()).stream().collect(Collectors.toMap(
-                EnrollmentRepository.ClassSize::getClassId, EnrollmentRepository.ClassSize::getStudents));
+        Map<UUID, Long> sizes = sizes(user.orgId());
         Map<UUID, List<AssignedTeacher>> teachers = classTeachers
                 .findByOrgIdAndStudyClassIdInAndActiveMarkerTrueOrderByCreatedAt(user.orgId(),
                         found.stream().map(StudyClass::getId).toList()).stream()
@@ -76,6 +76,12 @@ public class ClassService {
 
     public ClassResponse get(CurrentUser user, UUID id) {
         return describe(requireVisible(user, id));
+    }
+
+    /** Current students per class; classes without any are missing. */
+    public Map<UUID, Long> sizes(UUID orgId) {
+        return enrollments.countActiveByClass(orgId).stream().collect(Collectors.toMap(
+                EnrollmentRepository.ClassSize::getClassId, EnrollmentRepository.ClassSize::getStudents));
     }
 
     /** The class if the caller may open it; otherwise 404, so nobody learns that it exists. */
@@ -121,6 +127,14 @@ public class ClassService {
         }
         if (request.status() != null) {
             studyClass.setStatus(request.status());
+        }
+        if (request.admissions() != null) {
+            Admissions admissions = request.admissions();
+            if (admissions.open() && studyClass.getStatus() != ClassStatus.ACTIVE) {
+                throw ApiException.conflict("CLASS_NOT_ACTIVE", "Open the class before taking registrations");
+            }
+            studyClass.setEnrollment(admissions.open(), admissions.info() == null || admissions.info().isBlank()
+                    ? null : admissions.info().strip());
         }
         Map<String, ?> after = snapshot(studyClass);
         if (!before.equals(after)) {
@@ -178,7 +192,8 @@ public class ClassService {
 
     private static Map<String, ?> snapshot(StudyClass c) {
         return Map.of("name", c.getName(), "subject", c.getSubject(), "capacity", c.getCapacity(),
-                "status", c.getStatus());
+                "status", c.getStatus(), "admissionsOpen", c.isEnrollmentOpen(),
+                "admissionsInfo", String.valueOf(c.getEnrollmentInfo()));
     }
 
     private static NotFoundException notFound() {

@@ -32,10 +32,17 @@ project plan sheet, tab "API & Swagger".
 | PATCH | `/api/guardians/{id}` | OWNER | `{profile?, status?}` |
 | POST | `/api/guardians/{id}/invitation` | OWNER | Uses the email in the profile |
 | GET | `/api/classes`, `/api/classes/{id}`, `/api/classes/{id}/enrollments` | OWNER, assigned TEACHER | Class, size, current and past students |
-| POST, PATCH | `/api/classes`, `/api/classes/{id}` | OWNER | `{details, status?}` |
+| POST, PATCH | `/api/classes`, `/api/classes/{id}` | OWNER | `{details, status?}`; PATCH also takes `admissions {open, info}`, 409 `CLASS_NOT_ACTIVE` |
 | POST, DELETE | `/api/classes/{id}/teachers`, `.../teachers/{teacherId}` | OWNER, Business center | Assign / unassign |
 | POST | `/api/classes/{id}/enrollments` | OWNER | `{studentId, startDate?}`; 409 `CLASS_FULL`, `ALREADY_ENROLLED` |
 | PATCH | `/api/classes/{id}/enrollments/{enrollmentId}` | OWNER | `{startDate}` or `{status: "WITHDRAWN", endDate?}` |
+| GET | `/api/students/import/template` | OWNER, Premium | Empty `.xlsx` with instructions |
+| POST | `/api/students/import?preview` | OWNER, Premium | Multipart `file`. 200 `{imported, students, newGuardians, errors[{row, column, code, detail}]}`; any error means nothing was imported |
+| GET | `/api/public/{orgSlug}/classes` | Public | Organization name, open classes and free places |
+| POST | `/api/public/{orgSlug}/registrations` | Public, rate limited | Always 202 for an open class, also for repeated requests; 409 `ADMISSIONS_CLOSED` |
+| POST | `/api/public/{orgSlug}/registrations/verify` | Public | `{token}` from the email; may be repeated |
+| GET | `/api/registrations?status&page&size` | OWNER | Requests with free places and students of the same name |
+| PATCH | `/api/registrations/{id}/decision` | OWNER | `{decision: APPROVE \| WAITLIST \| REJECT, studentId?, confirmNew?, startDate?, note?}`; 409 `STUDENT_MATCH_FOUND`, `REGISTRATION_DECIDED`, `CLASS_FULL`, `ALREADY_ENROLLED`, `PLAN_LIMIT_REACHED` |
 | GET | `/api/admin/organizations?page&size` | SUPER_ADMIN | Operational data only |
 | POST | `/api/admin/organizations/{id}/subscriptions` | SUPER_ADMIN | `{plan, months, note}` |
 

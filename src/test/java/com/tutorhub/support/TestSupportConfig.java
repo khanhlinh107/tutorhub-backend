@@ -44,13 +44,23 @@ public class TestSupportConfig {
             return messages.stream().filter(m -> m.to().equals(to)).count();
         }
 
-        /** Returns the token from the {@code n}-th email (1-based) sent to this address. */
+        /** Returns the token from the {@code n}-th email (1-based) with a link sent to this address. */
         public String token(String to, int n) {
+            return await(to, "#token=", n).split("#token=")[1].split("\\s")[0];
+        }
+
+        /** Number of emails with a link that already arrived. */
+        public int links(String to) {
+            return find(to, "#token=").size();
+        }
+
+        /** Waits for the {@code n}-th email (1-based) to this address that contains the text; returns its body. */
+        public String await(String to, String text, int n) {
             Instant deadline = Instant.now().plus(Duration.ofSeconds(5));
             while (Instant.now().isBefore(deadline)) {
-                List<EmailMessage> found = messages.stream().filter(m -> m.to().equals(to)).toList();
+                List<String> found = find(to, text);
                 if (found.size() >= n) {
-                    return found.get(n - 1).body().split("#token=")[1].split("\\s")[0];
+                    return found.get(n - 1);
                 }
                 try {
                     Thread.sleep(20);
@@ -59,7 +69,12 @@ public class TestSupportConfig {
                     throw new IllegalStateException(ex);
                 }
             }
-            throw new AssertionError("Email #" + n + " to " + to + " did not arrive");
+            throw new AssertionError("Email #" + n + " to " + to + " with '" + text + "' did not arrive");
+        }
+
+        private List<String> find(String to, String text) {
+            return messages.stream().filter(m -> m.to().equals(to)).map(EmailMessage::body)
+                    .filter(body -> body.contains(text)).toList();
         }
     }
 }

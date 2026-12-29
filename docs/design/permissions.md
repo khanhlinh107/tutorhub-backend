@@ -54,7 +54,7 @@ Phụ huynh và học sinh xem lớp, ghi danh qua hồ sơ học sinh (`GET /ap
 
 Bảng này cho biết vai trò nào được làm gì. Đơn vị còn phải có gói cước chứa chức năng đó; xem [plans.md](plans.md).
 
-Khách chưa đăng nhập xem được bảng giá, lớp đang mở tuyển và gửi yêu cầu đăng ký. Trang này không trả về danh sách hay thông tin học sinh.
+Khách chưa đăng nhập xem được bảng giá, lớp đang mở tuyển và gửi yêu cầu đăng ký. Trang này không trả về danh sách hay thông tin học sinh, và luôn trả lời giống nhau dù đơn đã có hay chưa. Đơn chỉ tới chủ đơn vị sau khi người gửi mở liên kết trong email. Mỗi địa chỉ IP gửi tối đa 20 đơn mỗi giờ, mỗi email tối đa 5 đơn mỗi giờ.
 
 ## 3. Thứ tự kiểm tra một request
 

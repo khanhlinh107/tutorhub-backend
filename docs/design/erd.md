@@ -170,6 +170,7 @@ erDiagram
         int capacity
         string status "DRAFT, ACTIVE, CLOSED"
         boolean enrollment_open "hiện ở trang tuyển sinh"
+        string enrollment_info "lịch, học phí ghi cho phụ huynh"
     }
     class_teachers {
         uuid id PK
@@ -198,23 +199,33 @@ erDiagram
         uuid class_id FK
         uuid enrollment_id FK "có sau khi duyệt"
         string student_name
+        string student_key "tên viết thường, bỏ dấu"
+        date date_of_birth
         string guardian_name
+        string relationship
         string contact_email
         string contact_phone
         string verify_token_hash
         timestamp verify_expires_at
         timestamp contact_verified_at
         string status "UNVERIFIED, PENDING, WAITLISTED, APPROVED, REJECTED"
+        boolean open_marker "TRUE khi còn chờ, NULL khi đã xử lý"
+        string decision_note
+        timestamp decided_at
+        uuid decided_by FK
     }
 ```
 
 - `students`: `UNIQUE (org_id, code)` và `UNIQUE (org_id, user_id)`. `guardians`: `UNIQUE (org_id, user_id)`.
-- **Trạng thái:** đã tạo trong migration `V3`, trừ `registration_requests` và `classes.enrollment_open` (làm cùng tuyển sinh, FR06), `enrollments.discount_type`, `discount_value` (làm cùng học phí, FR09).
+- **Trạng thái:** đã tạo trong migration `V3`; `registration_requests`, `classes.enrollment_open` và `enrollment_info` trong `V4`. Còn lại `enrollments.discount_type`, `discount_value` (làm cùng học phí, FR09).
 - `students` và `guardians` có thêm cột `search_text` (chữ thường, bỏ dấu) để tìm "nguyen" ra "Nguyễn".
 - `guardians`: cần ít nhất email hoặc số điện thoại; `UNIQUE (org_id, email)`, vì email là tài khoản của phụ huynh.
 - **Chống ghi danh trùng:** `UNIQUE (class_id, student_id, active_marker)`. `active_marker` là TRUE khi đang học, NULL khi đã rút. Vì NULL không bị coi là trùng, học sinh có thể rút rồi vào lại mà vẫn giữ các dòng cũ. Cách này chạy được trên cả PostgreSQL và H2 (H2 không hỗ trợ partial unique index). `student_guardians` và `class_teachers` làm tương tự với `(student_id, guardian_id, active_marker)` và `(class_id, membership_id, active_marker)`.
 - **Rút lớp:** chỉ ghi `end_date` và đổi trạng thái, không xóa dòng. Vào lại thì tạo dòng mới, và ngày vào phải sau ngày học cuối lần trước để một buổi không bị tính tiền hai lần. Hủy trước ngày vào học thì `end_date` là ngày liền trước `start_date`, nghĩa là không tính buổi nào.
 - **Sĩ số:** khóa dòng `classes` trong transaction trước khi đếm và ghi danh, để hai yêu cầu cùng lúc không vượt chỗ.
+- **Chống đơn đăng ký trùng:** `UNIQUE (class_id, contact_email, student_key, open_marker)`. Mỗi gia đình có tối đa một đơn đang chờ cho một học sinh ở một lớp; đơn bị từ chối rồi thì gửi lại được.
+- **Đơn chưa xác nhận email** (`UNVERIFIED`) không hiện với chủ đơn vị. Liên kết sống 3 ngày; đơn quá hạn bị xóa khi lớp đó nhận đơn mới, để không giữ dữ liệu của người không xác nhận.
+- **Duyệt đơn** tạo hồ sơ, liên kết phụ huynh và ghi danh trong một transaction. Nếu đã có học sinh trùng tên, chủ đơn vị phải chọn hồ sơ cũ hoặc xác nhận tạo mới. Chọn hồ sơ cũ thì không tự liên kết người gửi đơn làm phụ huynh, vì ai cũng gõ được tên một học sinh.
 
 ## 5. Lịch học và điểm danh (FR07, FR08)
 

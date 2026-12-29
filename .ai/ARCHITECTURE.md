@@ -10,10 +10,14 @@
   denies the rest: **a new endpoint must be added there**.
 - Object scope: `StudentAccess` decides which students and enrollments a role may read; `ClassService.requireVisible`
   does it for classes. Out of scope answers 404.
-- Lock order for capacity, plan limits and history: organization → class → student → guardian. Keep this order in new
+- Lock order for capacity, plan limits and history: organization → class → registration request → student → guardian. Keep this order in new
   code to avoid deadlocks, and lock before counting.
 - History: enrollments, guardian links and teacher assignments are ended (`active_marker = NULL`), never deleted.
 - Class dates use Vietnam time (`BusinessTime`), not the server's time zone.
+- Admissions (`registration`): `PublicRegistrationService` serves anonymous visitors and never reveals who is registered;
+  `RegistrationService` is the owner's side and reuses `StudentService`, `GuardianService` and `EnrollmentService`.
+- Excel import: `StudentSheet` knows the file layout, `StudentImportService` the rules. The file is parsed before the
+  organization is locked. Limits: 1,000 rows, 1 MB, 20 MB unpacked.
 - `InvitationAccepted` is handled in the accepting transaction; the student module uses it to connect the account.
 - Sessions: 7-day refresh token in an HttpOnly, SameSite=Strict cookie, rotated on every use; only hashes are stored.
 - Email: publish an `EmailMessage` event; it is sent in the background after commit. `app.mail.mode` is `log` or `smtp`.
@@ -22,7 +26,7 @@
 - Time: truncate to microseconds before storing an `Instant` that is compared with "now" (see `PlanService`).
 - Authorization design: [docs/design/permissions.md](../docs/design/permissions.md). Tenant isolation uses
   `org_id` from the JWT, `org_id`-scoped queries and composite foreign keys `(org_id, id)`.
-- Subscription plans (teachers, rooms, class and student limits are enforced; the rest comes with its features): [docs/design/plans.md](../docs/design/plans.md). Plan checks run on the backend after
+- Subscription plans (teachers, rooms, Excel import, class and student limits are enforced; the rest comes with its features): [docs/design/plans.md](../docs/design/plans.md). Plan checks run on the backend after
   the role check; the plan is read from the database, never from the JWT.
 - Tuition rules (not implemented yet): [docs/design/tuition.md](../docs/design/tuition.md).
 - Errors: `GlobalExceptionHandler` maps exceptions to `ApiError {status, code, message, path, timestamp, errors}`.

@@ -28,6 +28,14 @@ public class StudyClass extends BaseEntity {
     @Column(name = "status", nullable = false, length = 20)
     private ClassStatus status;
 
+    /** Shown on the public admissions page; only an ACTIVE class can be. */
+    @Column(name = "enrollment_open", nullable = false)
+    private boolean enrollmentOpen;
+
+    /** Schedule, fees or anything else the owner wants families to read. */
+    @Column(name = "enrollment_info", length = 1000)
+    private String enrollmentInfo;
+
     protected StudyClass() {
     }
 
@@ -41,6 +49,15 @@ public class StudyClass extends BaseEntity {
         this.name = name;
         this.subject = subject;
         this.capacity = capacity;
+    }
+
+    public void setEnrollment(boolean open, String info) {
+        this.enrollmentOpen = open;
+        this.enrollmentInfo = info;
+    }
+
+    public boolean acceptsRegistrations() {
+        return enrollmentOpen && status == ClassStatus.ACTIVE;
     }
 
     public UUID getOrgId() {
@@ -65,5 +82,16 @@ public class StudyClass extends BaseEntity {
 
     public void setStatus(ClassStatus status) {
         this.status = status;
+        if (status != ClassStatus.ACTIVE) {
+            enrollmentOpen = false; // reopening the class must not publish it again by surprise
+        }
+    }
+
+    public boolean isEnrollmentOpen() {
+        return enrollmentOpen;
+    }
+
+    public String getEnrollmentInfo() {
+        return enrollmentInfo;
     }
 }

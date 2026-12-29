@@ -1,6 +1,15 @@
 # Changelog
 
 ## Unreleased
+- Online admissions (FR06): the owner opens a class for registration, families apply on `/enroll/{slug}` without an
+  account and confirm by email, and the owner approves, waitlists or rejects.
+  Decision: a request is hidden until its email link is opened, so the form cannot fill the list with fake requests or
+  send typed text to strangers. Approval creates the student, guardian link and enrollment in one transaction, and asks
+  which student it is when the name is already known.
+- Excel import of students and guardians (FR22, Premium and Business), with a template and a check before importing.
+  Decision: all or nothing. Every wrong row is reported, and nothing is imported until the file is correct, so a
+  corrected file can be sent again without creating anyone twice.
+- New dependency: Apache POI (`poi-ooxml`), to read and write `.xlsx`.
 - Students, guardians, classes, teacher assignment and enrollments (FR04, FR05). Leaving a class ends the enrollment and
   keeps it as history. A full class refuses new students; the owner raises the capacity to admit more.
 - Plan limits on classes and students are enforced (409 `PLAN_LIMIT_REACHED`), also for simultaneous requests.

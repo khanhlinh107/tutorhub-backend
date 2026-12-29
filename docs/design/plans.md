@@ -1,6 +1,6 @@
 # Gói cước Free, Premium, Business
 
-Đây là tiền đơn vị trả cho TutorHub, tách biệt với học phí phụ huynh trả cho đơn vị ([tuition.md](tuition.md)). Trạng thái: thiết kế, chưa có code.
+Đây là tiền đơn vị trả cho TutorHub, tách biệt với học phí phụ huynh trả cho đơn vị ([tuition.md](tuition.md)). Trạng thái: sprint 2 đã có bảng dữ liệu, kích hoạt gói bằng tay và chặn giáo viên, phòng học. Giới hạn lớp, học sinh và các chức năng Premium sẽ được chặn khi làm chức năng tương ứng.
 
 ## 1. Ba gói
 
@@ -68,6 +68,7 @@ Chức năng không liệt kê ở trên (tuyển sinh trực tuyến, cổng h�
 |---|---|---|
 | Gói không có chức năng | `403` | `PLAN_UPGRADE_REQUIRED` |
 | Vượt số lớp hoặc số học sinh | `409` | `PLAN_LIMIT_REACHED` |
+| Có gói Business nhưng đang dùng mô hình Lớp nhỏ | `403` | `CENTER_MODEL_REQUIRED` |
 
 ## 5. Dữ liệu
 
@@ -91,13 +92,13 @@ erDiagram
         decimal price_at_purchase "giữ giá lúc mua"
         timestamp starts_at
         timestamp ends_at
-        string status "ACTIVE, ENDED, CANCELLED"
-        boolean active_marker "TRUE hoặc NULL"
+        boolean active_marker "TRUE khi đang chạy, NULL khi đã kết thúc"
         uuid activated_by FK "SUPER_ADMIN"
         string note "mã chuyển khoản"
     }
 ```
 
+- Kích hoạt lại cùng gói thì cộng thêm thời hạn. Kích hoạt gói khác thì gói mới bắt đầu ngay và thay gói cũ, thời hạn còn lại của gói cũ không được cộng.
 - `subscriptions`: `UNIQUE (org_id, active_marker)`, nên mỗi đơn vị có tối đa một gói trả phí đang chạy.
 - **Gói hiện hành** là gói có `active_marker` TRUE và thời điểm hiện tại nằm trong `[starts_at, ends_at)`. Không có dòng phù hợp thì là Free, nên gói hết hạn đúng giờ mà không phụ thuộc tác vụ chạy nền.
 - Giá và giới hạn nằm trong bảng `plans`. Chức năng của từng gói nằm trong một enum ở backend, vì mỗi chức năng mới đều cần code đi kèm.
@@ -111,8 +112,8 @@ Tiền mua gói không đi vào bảng `payments`, vì bảng đó chỉ chứa 
 | Method | Endpoint dự kiến | Quyền |
 |---|---|---|
 | GET | `/api/plans` | Công khai |
-| GET | `/api/organization/subscription` | OWNER: gói, hạn dùng, số lớp và học sinh đã dùng |
-| POST | `/api/admin/organizations/{id}/subscriptions` | SUPER_ADMIN: kích hoạt, gia hạn hoặc đổi gói |
+| GET | `/api/organization` | OWNER: gói, hạn dùng và giới hạn (đã có); số lớp, học sinh đã dùng thêm ở sprint 3 |
+| POST | `/api/admin/organizations/{id}/subscriptions` | SUPER_ADMIN: kích hoạt, gia hạn hoặc đổi gói (đã có) |
 | DELETE | `/api/admin/organizations/{id}/subscriptions/current` | SUPER_ADMIN: hủy gói, đưa về Free |
 
 ## 7. Ca kiểm thử bắt buộc
@@ -134,7 +135,7 @@ Tiền mua gói không đi vào bảng `payments`, vì bảng đó chỉ chứa 
 
 | Khi nào | Việc |
 |---|---|
-| Sprint 2 | Hai bảng trên, bộ kiểm tra gói dùng chung, chặn giáo viên và phòng |
+| Sprint 2 (xong) | Hai bảng trên, bộ kiểm tra gói dùng chung, chặn giáo viên và phòng, màn SUPER_ADMIN kích hoạt gói |
 | Sprint 3 | Giới hạn lớp và học sinh, chặn nhập Excel |
-| Sprint 8 | Màn SUPER_ADMIN kích hoạt gói, trang giá, chặn biểu đồ, báo cáo và thông báo |
+| Sprint 8 | Hủy gói, trang giá, chặn biểu đồ, báo cáo và thông báo |
 | Sau MVP | Trắc nghiệm tự chấm, nhiều cơ sở, lương giáo viên, tự động thu tiền gói |

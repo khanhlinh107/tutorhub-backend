@@ -41,6 +41,13 @@ Sau khi thấy log `Started TutorhubBackendApplication`, mở:
 | http://localhost:8080/v3/api-docs | OpenAPI JSON |
 | http://localhost:8080/h2-console | H2 console (JDBC URL `jdbc:h2:mem:tutorhub`, user `sa`, không mật khẩu) |
 
+### Email và tài khoản quản trị khi chạy trên máy
+
+- Email không được gửi thật mà in ra console, bắt đầu bằng `[DEV EMAIL]`. Mở liên kết trong đó để xác minh tài khoản hoặc nhận lời mời.
+- Để có tài khoản SUPER_ADMIN, đặt `APP_ADMIN_EMAIL` và `APP_ADMIN_PASSWORD` trước khi chạy.
+- Giáo viên và phòng học cần gói Business: đăng nhập SUPER_ADMIN, mở "Các đơn vị" để kích hoạt, rồi chủ đơn vị chọn mô hình Trung tâm.
+- Dữ liệu H2 mất khi tắt ứng dụng.
+
 ## Chạy với PostgreSQL
 
 ```bash
@@ -49,6 +56,7 @@ export SPRING_PROFILES_ACTIVE=postgres
 export DB_URL=jdbc:postgresql://localhost:5432/tutorhub
 export DB_USERNAME=tutorhub
 export DB_PASSWORD=your-password
+export APP_JWT_SECRET=$(openssl rand -base64 48)
 ./mvnw spring-boot:run
 ```
 
@@ -63,30 +71,39 @@ Danh sách biến môi trường xem trong [.env.example](.env.example). Không 
 ## Kiểm thử & build
 
 ```bash
-./mvnw test        # chạy toàn bộ test (context, health, OpenAPI, 401 JSON)
+./mvnw test        # chạy toàn bộ test
+./mvnw test -DforkCount=3 -DreuseForks=true   # chạy song song, nhanh hơn
+./mvnw test -Dtest=TenantIsolationTests,PostgresTenantIsolationTests   # cách ly giữa các đơn vị
 ./mvnw package     # tạo target/tutorhub-backend-0.0.1-SNAPSHOT.jar
 java -jar target/tutorhub-backend-0.0.1-SNAPSHOT.jar
 ```
+
+Test cách ly chạy trên cả H2 và PostgreSQL thật. PostgreSQL dùng cho test được tải tự động, không cần cài.
 
 ## Cấu trúc thư mục
 
 ```
 src/main/java/com/tutorhub
 ├── TutorhubBackendApplication.java
-├── config/              # SecurityConfig (stateless, CORS, lỗi 401/403 JSON), OpenApiConfig (bearerAuth)
-└── common/
-    ├── api/             # HealthController  GET /api/health
-    └── exception/       # ApiError, GlobalExceptionHandler, NotFoundException
+├── config/              # SecurityConfig (quyền theo đường dẫn, CORS), JwtAuthenticationFilter, OpenApiConfig
+├── common/              # health, lỗi chuẩn, BaseEntity, RateLimiter, CurrentUser
+├── auth/                # đăng ký, đăng nhập, phiên, đặt lại mật khẩu
+├── organization/        # đơn vị, thành viên, lời mời, AccessService
+├── teacher/  room/      # giáo viên, phòng học (Trung tâm)
+├── plan/                # gói cước và quyền theo gói
+├── admin/               # SUPER_ADMIN
+├── audit/               # nhật ký thao tác
+└── email/               # gửi email (console hoặc SMTP)
 src/main/resources
 ├── application.yml      # profiles dev / postgres / prod
-└── db/migration/        # Flyway: V1__init.sql (baseline)
+└── db/migration/        # Flyway: V1 (baseline), V2 (tài khoản, đơn vị, gói cước)
 ```
 
-Các module nghiệp vụ (auth, organization, class, schedule, attendance, billing, learning, notification, ...) sẽ được thêm dưới `com.tutorhub.<module>` theo kế hoạch.
+Các module nghiệp vụ còn lại (class, schedule, attendance, billing, learning, notification, ...) sẽ được thêm dưới `com.tutorhub.<module>` theo kế hoạch.
 
 ## Quy ước
 
 - Lỗi trả về theo dạng chuẩn `ApiError`: `{status, code, message, path, timestamp, errors[]}`.
-- Mọi endpoint ngoài `/api/health`, Swagger và H2 console đều yêu cầu xác thực (JWT sẽ thêm ở task Auth).
+- Endpoint nào chưa được khai báo vai trò trong `SecurityConfig` thì bị từ chối.
 - Schema chỉ thay đổi qua migration Flyway mới (`V2__...sql`, ...); `ddl-auto=validate`.
 - Branch: `main` (ổn định), `dev` (tích hợp), `feature/Txx-...` cho từng task.

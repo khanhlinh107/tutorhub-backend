@@ -1,7 +1,11 @@
 package com.tutorhub.config;
 
-import tools.jackson.databind.json.JsonMapper;
+import com.tutorhub.auth.service.JwtService;
 import com.tutorhub.common.exception.ApiError;
+import com.tutorhub.common.exception.ApiException;
+import com.tutorhub.organization.service.AccessService;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -12,14 +16,19 @@ import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Base security: stateless API, public health/docs, everything else requires authentication.
- * JWT authentication is added in task T07.
+ * Stateless JWT security. Every endpoint must be listed here with the roles that may call it;
+ * anything not listed is denied, so a new endpoint can never be open by accident.
+ * Object-level checks (same organization) happen in the services.
  */
 @Configuration
 public class SecurityConfig {
@@ -35,7 +44,8 @@ public class SecurityConfig {
     };
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http, JsonMapper mapper) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, JsonMapper mapper, JwtService jwt,
+            AccessService access) throws Exception {
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(Customizer.withDefaults())
@@ -45,21 +55,37 @@ public class SecurityConfig {
                 .formLogin(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(PUBLIC_PATHS).permitAll()
-                        .anyRequest().authenticated())
+                        .requestMatchers("/api/auth/switch-organization", "/api/users/me").authenticated()
+                        .requestMatchers("/api/auth/**").permitAll()
+                        .requestMatchers("/api/admin/**").hasRole("SUPER_ADMIN")
+                        .requestMatchers("/api/organization/**", "/api/teachers/**", "/api/rooms/**").hasRole("OWNER")
+                        .anyRequest().denyAll())
+                .addFilterBefore(new JwtAuthenticationFilter(jwt, access), UsernamePasswordAuthenticationFilter.class)
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint((req, res, ex) -> {
-                            res.setStatus(HttpStatus.UNAUTHORIZED.value());
-                            res.setContentType(MediaType.APPLICATION_JSON_VALUE);
-                            mapper.writeValue(res.getOutputStream(),
-                                    ApiError.of(401, "UNAUTHORIZED", "Authentication required", req.getRequestURI()));
+                            if (req.getAttribute(JwtAuthenticationFilter.DENIAL_ATTRIBUTE) instanceof ApiException denial) {
+                                write(res, mapper, denial.getStatus(), denial.getCode(), denial.getMessage(),
+                                        req.getRequestURI());
+                            } else {
+                                write(res, mapper, HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "Authentication required",
+                                        req.getRequestURI());
+                            }
                         })
-                        .accessDeniedHandler((req, res, ex) -> {
-                            res.setStatus(HttpStatus.FORBIDDEN.value());
-                            res.setContentType(MediaType.APPLICATION_JSON_VALUE);
-                            mapper.writeValue(res.getOutputStream(),
-                                    ApiError.of(403, "FORBIDDEN", "Access denied", req.getRequestURI()));
-                        }));
+                        .accessDeniedHandler((req, res, ex) -> write(res, mapper, HttpStatus.FORBIDDEN, "FORBIDDEN",
+                                "Access denied", req.getRequestURI())));
         return http.build();
+    }
+
+    @Bean
+    public PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
+    }
+
+    private static void write(HttpServletResponse res, JsonMapper mapper, HttpStatus status, String code,
+            String message, String path) throws IOException {
+        res.setStatus(status.value());
+        res.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        mapper.writeValue(res.getOutputStream(), ApiError.of(status.value(), code, message, path));
     }
 
     @Bean

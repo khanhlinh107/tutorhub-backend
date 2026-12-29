@@ -73,6 +73,7 @@ erDiagram
         string token_hash UK
         timestamp expires_at
         timestamp accepted_at
+        timestamp revoked_at "hủy hoặc bị lời mời mới thay"
     }
     rooms {
         uuid id PK
@@ -84,16 +85,18 @@ erDiagram
     refresh_tokens {
         uuid id PK
         uuid user_id FK
+        uuid membership_id FK "đơn vị đang chọn, NULL với SUPER_ADMIN"
+        uuid family_id "một lần đăng nhập"
         string token_hash UK
         timestamp expires_at
+        timestamp rotated_at "đã đổi lấy token mới"
         timestamp revoked_at
     }
     auth_tokens {
         uuid id PK
         uuid user_id FK
-        string purpose "VERIFY_EMAIL, RESET_PASSWORD, OTP"
-        string token_hash
-        int attempts
+        string purpose "VERIFY_EMAIL, RESET_PASSWORD"
+        string token_hash UK
         timestamp expires_at
         timestamp used_at
     }
@@ -104,12 +107,14 @@ erDiagram
         string action
         string entity_type
         uuid entity_id
-        json before_data "không chứa mật khẩu, khóa"
-        json after_data
+        string before_data "JSON, không chứa mật khẩu, khóa"
+        string after_data "JSON"
     }
 ```
 
 - `memberships`: `UNIQUE (org_id, user_id, role)`. Một người có thể vừa là giáo viên vừa là phụ huynh trong cùng đơn vị; mỗi phiên làm việc chỉ dùng một vai trò.
+- **Trạng thái:** mục này đã được tạo trong migration `V2`. Hai cột `student_id`, `guardian_id` của `invitations` và mã OTP cho phụ huynh sẽ thêm khi làm chức năng tương ứng.
+- `refresh_tokens`: mỗi lần làm mới phiên sẽ đổi token. Dùng lại token cũ quá 10 giây bị coi là bị sao chép, và cả phiên đó bị thu hồi.
 - SUPER_ADMIN nằm ở `users.platform_role`, không có membership nên không tự động có quyền trong đơn vị nào.
 - Lớp nhỏ: chủ đơn vị kiêm giáo viên bằng chính vai trò OWNER, không cần membership TEACHER. Nâng lên Trung tâm cần gói Business và chỉ đổi `model`, không chuyển dữ liệu.
 - Hai bảng gói cước `plans` và `subscriptions` nằm ở [plans.md](plans.md).

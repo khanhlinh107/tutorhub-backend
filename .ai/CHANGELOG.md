@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+- Students, guardians, classes, teacher assignment and enrollments (FR04, FR05). Leaving a class ends the enrollment and
+  keeps it as history. A full class refuses new students; the owner raises the capacity to admit more.
+- Plan limits on classes and students are enforced (409 `PLAN_LIMIT_REACHED`), also for simultaneous requests.
+- Invitations for parents and students open the invited profile. Changing a guardian's email cancels the old invitation.
+- Tests: `@PostgresTest` runs a test class on a real PostgreSQL.
 - Accounts: register, email verification, login, refresh, logout, password reset, invitations, organization switching.
 - Organizations: settings, bank account, small class / center model. Teachers and rooms for centers on Business.
 - Platform: SUPER_ADMIN lists organizations and activates plans; first admin comes from `APP_ADMIN_EMAIL/PASSWORD`.

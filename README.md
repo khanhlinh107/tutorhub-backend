@@ -72,13 +72,14 @@ Danh sách biến môi trường xem trong [.env.example](.env.example). Không 
 
 ```bash
 ./mvnw test        # chạy toàn bộ test
-./mvnw test -DforkCount=3 -DreuseForks=true   # chạy song song, nhanh hơn
+./mvnw test -DforkCount=2 -DreuseForks=true   # chạy song song, nhanh hơn
 ./mvnw test -Dtest=TenantIsolationTests,PostgresTenantIsolationTests   # cách ly giữa các đơn vị
+./mvnw test -Dtest=EnrollmentTests,PostgresEnrollmentTests            # rút lớp giữ lịch sử, lớp đầy
 ./mvnw package     # tạo target/tutorhub-backend-0.0.1-SNAPSHOT.jar
 java -jar target/tutorhub-backend-0.0.1-SNAPSHOT.jar
 ```
 
-Test cách ly chạy trên cả H2 và PostgreSQL thật. PostgreSQL dùng cho test được tải tự động, không cần cài.
+Test cách ly, ghi danh và phân quyền hồ sơ chạy trên cả H2 và PostgreSQL thật. PostgreSQL dùng cho test được tải tự động, không cần cài.
 
 ## Cấu trúc thư mục
 
@@ -90,16 +91,18 @@ src/main/java/com/tutorhub
 ├── auth/                # đăng ký, đăng nhập, phiên, đặt lại mật khẩu
 ├── organization/        # đơn vị, thành viên, lời mời, AccessService
 ├── teacher/  room/      # giáo viên, phòng học (Trung tâm)
+├── student/             # hồ sơ học sinh, phụ huynh, liên kết, mời tài khoản
+├── studyclass/          # lớp học, phân công giáo viên, ghi danh
 ├── plan/                # gói cước và quyền theo gói
 ├── admin/               # SUPER_ADMIN
 ├── audit/               # nhật ký thao tác
 └── email/               # gửi email (console hoặc SMTP)
 src/main/resources
 ├── application.yml      # profiles dev / postgres / prod
-└── db/migration/        # Flyway: V1 (baseline), V2 (tài khoản, đơn vị, gói cước)
+└── db/migration/        # Flyway: V1 (baseline), V2 (tài khoản, đơn vị, gói cước), V3 (học sinh, lớp, ghi danh)
 ```
 
-Các module nghiệp vụ còn lại (class, schedule, attendance, billing, learning, notification, ...) sẽ được thêm dưới `com.tutorhub.<module>` theo kế hoạch.
+Các module nghiệp vụ còn lại (schedule, attendance, billing, learning, notification, ...) sẽ được thêm dưới `com.tutorhub.<module>` theo kế hoạch.
 
 ## Quy ước
 

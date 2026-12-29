@@ -18,7 +18,10 @@ import com.tutorhub.organization.repository.InvitationRepository;
 import com.tutorhub.organization.repository.MembershipRepository;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -28,6 +31,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class InvitationService {
 
     private static final Duration TTL = Duration.ofDays(7);
+    private static final Map<Role, String> ROLE_NAMES =
+            Map.of(Role.TEACHER, "giáo viên", Role.PARENT, "phụ huynh", Role.STUDENT, "học sinh");
 
     private final InvitationRepository invitations;
     private final MembershipRepository memberships;
@@ -47,22 +52,54 @@ public class InvitationService {
         this.frontendUrl = frontendUrl;
     }
 
-    /** Replaces any open invitation to the same address, so only the newest link works. */
     @Transactional
-    public Invitation create(Organization org, String email, Role role) {
+    public Invitation inviteTeacher(Organization org, String email) {
+        return create(org, email, Role.TEACHER, null, null);
+    }
+
+    @Transactional
+    public Invitation inviteStudent(Organization org, String email, UUID studentId) {
+        revokeForStudent(org.getId(), studentId);
+        return create(org, email, Role.STUDENT, studentId, null);
+    }
+
+    @Transactional
+    public Invitation inviteGuardian(Organization org, String email, UUID guardianId) {
+        revokeForGuardian(org.getId(), guardianId);
+        return create(org, email, Role.PARENT, null, guardianId);
+    }
+
+    @Transactional
+    public void revokeForStudent(UUID orgId, UUID studentId) {
+        revoke(invitations.findByOrganizationIdAndStudentIdAndAcceptedAtIsNullAndRevokedAtIsNull(orgId, studentId));
+    }
+
+    @Transactional
+    public void revokeForGuardian(UUID orgId, UUID guardianId) {
+        revoke(invitations.findByOrganizationIdAndGuardianIdInAndAcceptedAtIsNullAndRevokedAtIsNull(
+                orgId, List.of(guardianId)));
+    }
+
+    private static void revoke(List<Invitation> open) {
         Instant now = Instant.now();
-        invitations.findByOrganizationIdAndEmailAndRoleAndAcceptedAtIsNullAndRevokedAtIsNull(org.getId(), email, role)
-                .forEach(old -> old.setRevokedAt(now));
+        open.forEach(old -> old.setRevokedAt(now));
+    }
+
+    /** Replaces any open invitation to the same address, so only the newest link works. */
+    private Invitation create(Organization org, String email, Role role, UUID studentId, UUID guardianId) {
+        revoke(invitations.findByOrganizationIdAndEmailAndRoleAndAcceptedAtIsNullAndRevokedAtIsNull(
+                org.getId(), email, role));
         String raw = SecureTokens.generate();
-        Invitation created = invitations.save(
-                new Invitation(org, email, role, SecureTokens.hash(raw), now.plus(TTL)));
+        Invitation created = invitations.save(new Invitation(org, email, role, studentId, guardianId,
+                SecureTokens.hash(raw), Instant.now().plus(TTL)));
         events.publishEvent(new EmailMessage(email, "TutorHub - Lời mời tham gia đơn vị", """
-                Bạn được mời làm giáo viên tại "%s" trên TutorHub.
+                Bạn được mời tham gia "%s" trên TutorHub với vai trò %s.
 
                 Mở liên kết sau để nhận lời mời. Liên kết có hiệu lực 7 ngày:
                 %s/accept-invitation#token=%s
 
-                Nếu bạn không biết đơn vị này, hãy bỏ qua email.""".formatted(org.getName(), frontendUrl, raw)));
+                Nếu bạn không biết đơn vị này, hãy bỏ qua email.""".formatted(org.getName(), ROLE_NAMES.get(role),
+                frontendUrl, raw)));
         return created;
     }
 
@@ -103,6 +140,7 @@ public class InvitationService {
         }
         invitation.setAcceptedAt(Instant.now());
         memberships.save(new Membership(invitation.getOrganization(), user, invitation.getRole()));
+        events.publishEvent(new InvitationAccepted(invitation, user));
     }
 
     private static Invitation usable(Optional<Invitation> found) {

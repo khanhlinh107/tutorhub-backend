@@ -68,7 +68,7 @@ public class TeacherService {
         if (memberships.existsByOrganizationIdAndUserEmailAndRole(user.orgId(), email, Role.TEACHER)) {
             throw ApiException.conflict("ALREADY_MEMBER", "This person is already a teacher here");
         }
-        Invitation created = invitationService.create(org, email, Role.TEACHER);
+        Invitation created = invitationService.inviteTeacher(org, email);
         audit.record(user, user.orgId(), "TEACHER_INVITED", "invitation", created.getId(), null, Map.of("email", email));
         return InvitationResponse.of(created, Instant.now());
     }

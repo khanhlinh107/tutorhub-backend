@@ -2,6 +2,7 @@ package com.tutorhub.organization.repository;
 
 import com.tutorhub.organization.entity.Membership;
 import com.tutorhub.organization.entity.Role;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -21,6 +22,9 @@ public interface MembershipRepository extends JpaRepository<Membership, UUID> {
 
     @EntityGraph(attributePaths = "user")
     Optional<Membership> findByIdAndOrganizationIdAndRole(UUID id, UUID orgId, Role role);
+
+    @EntityGraph(attributePaths = "user")
+    Optional<Membership> findByIdAndOrganizationIdAndRoleIn(UUID id, UUID orgId, Collection<Role> roles);
 
     boolean existsByOrganizationIdAndUserEmailAndRole(UUID orgId, String email, Role role);
 }

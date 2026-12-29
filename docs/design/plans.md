@@ -1,6 +1,6 @@
 # Gói cước Free, Premium, Business
 
-Đây là tiền đơn vị trả cho TutorHub, tách biệt với học phí phụ huynh trả cho đơn vị ([tuition.md](tuition.md)). Trạng thái: sprint 2 đã có bảng dữ liệu, kích hoạt gói bằng tay và chặn giáo viên, phòng học. Giới hạn lớp, học sinh và các chức năng Premium sẽ được chặn khi làm chức năng tương ứng.
+Đây là tiền đơn vị trả cho TutorHub, tách biệt với học phí phụ huynh trả cho đơn vị ([tuition.md](tuition.md)). Trạng thái: đã có bảng dữ liệu, kích hoạt gói bằng tay, chặn giáo viên, phòng học (sprint 2) và giới hạn số lớp, số học sinh (sprint 3). Các chức năng Premium sẽ được chặn khi làm chức năng tương ứng.
 
 ## 1. Ba gói
 
@@ -112,7 +112,7 @@ Tiền mua gói không đi vào bảng `payments`, vì bảng đó chỉ chứa 
 | Method | Endpoint dự kiến | Quyền |
 |---|---|---|
 | GET | `/api/plans` | Công khai |
-| GET | `/api/organization` | OWNER: gói, hạn dùng và giới hạn (đã có); số lớp, học sinh đã dùng thêm ở sprint 3 |
+| GET | `/api/organization` | OWNER: gói, hạn dùng, giới hạn và số lớp, học sinh đã dùng (đã có) |
 | POST | `/api/admin/organizations/{id}/subscriptions` | SUPER_ADMIN: kích hoạt, gia hạn hoặc đổi gói (đã có) |
 | DELETE | `/api/admin/organizations/{id}/subscriptions/current` | SUPER_ADMIN: hủy gói, đưa về Free |
 
@@ -136,6 +136,6 @@ Tiền mua gói không đi vào bảng `payments`, vì bảng đó chỉ chứa 
 | Khi nào | Việc |
 |---|---|
 | Sprint 2 (xong) | Hai bảng trên, bộ kiểm tra gói dùng chung, chặn giáo viên và phòng, màn SUPER_ADMIN kích hoạt gói |
-| Sprint 3 | Giới hạn lớp và học sinh, chặn nhập Excel |
+| Sprint 3 | Giới hạn lớp và học sinh (xong), chặn nhập Excel |
 | Sprint 8 | Hủy gói, trang giá, chặn biểu đồ, báo cáo và thông báo |
 | Sau MVP | Trắc nghiệm tự chấm, nhiều cơ sở, lương giáo viên, tự động thu tiền gói |

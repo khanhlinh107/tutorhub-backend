@@ -3,6 +3,7 @@ package com.tutorhub.organization.repository;
 import com.tutorhub.organization.entity.Invitation;
 import com.tutorhub.organization.entity.Role;
 import jakarta.persistence.LockModeType;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -25,4 +26,9 @@ public interface InvitationRepository extends JpaRepository<Invitation, UUID> {
 
     List<Invitation> findByOrganizationIdAndEmailAndRoleAndAcceptedAtIsNullAndRevokedAtIsNull(
             UUID orgId, String email, Role role);
+
+    List<Invitation> findByOrganizationIdAndStudentIdAndAcceptedAtIsNullAndRevokedAtIsNull(UUID orgId, UUID studentId);
+
+    List<Invitation> findByOrganizationIdAndGuardianIdInAndAcceptedAtIsNullAndRevokedAtIsNull(
+            UUID orgId, Collection<UUID> guardianIds);
 }

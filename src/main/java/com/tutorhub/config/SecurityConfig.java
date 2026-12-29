@@ -10,6 +10,7 @@ import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.Customizer;
@@ -28,7 +29,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Stateless JWT security. Every endpoint must be listed here with the roles that may call it;
  * anything not listed is denied, so a new endpoint can never be open by accident.
- * Object-level checks (same organization) happen in the services.
+ * Object-level checks (same organization, assigned class, own child) happen in the services.
  */
 @Configuration
 public class SecurityConfig {
@@ -59,6 +60,11 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("SUPER_ADMIN")
                         .requestMatchers("/api/organization/**", "/api/teachers/**", "/api/rooms/**").hasRole("OWNER")
+                        .requestMatchers(HttpMethod.GET, "/api/students", "/api/students/*")
+                        .hasAnyRole("OWNER", "TEACHER", "PARENT", "STUDENT")
+                        .requestMatchers(HttpMethod.GET, "/api/classes", "/api/classes/*", "/api/classes/*/enrollments")
+                        .hasAnyRole("OWNER", "TEACHER")
+                        .requestMatchers("/api/students/**", "/api/guardians/**", "/api/classes/**").hasRole("OWNER")
                         .anyRequest().denyAll())
                 .addFilterBefore(new JwtAuthenticationFilter(jwt, access), UsernamePasswordAuthenticationFilter.class)
                 .exceptionHandling(e -> e

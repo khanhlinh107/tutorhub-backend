@@ -147,6 +147,30 @@ public abstract class ApiTestSupport {
         return login(email, PASSWORD);
     }
 
+    protected UUID createStudent(Account owner, String fullName) {
+        return uuid(expect(201, post("/api/students", owner.token(), Map.of("fullName", fullName))).body().path("id"));
+    }
+
+    protected UUID createClass(Account owner, String name, int capacity) {
+        return uuid(expect(201, post("/api/classes", owner.token(), Map.of("details", details(name, capacity))))
+                .body().path("id"));
+    }
+
+    protected static Map<String, Object> details(String name, int capacity) {
+        return Map.of("name", name, "subject", "Toán", "capacity", capacity);
+    }
+
+    protected Result enroll(Account owner, UUID classId, UUID studentId) {
+        return post("/api/classes/" + classId + "/enrollments", owner.token(), Map.of("studentId", studentId));
+    }
+
+    protected static Result expectCode(int status, String code, Result result) {
+        if (!code.equals(expect(status, result).code())) {
+            throw new AssertionError("Expected " + code + " but got " + result);
+        }
+        return result;
+    }
+
     protected static Result expect(int status, Result result) {
         if (result.status() != status) {
             throw new AssertionError("Expected HTTP " + status + " but got " + result);

@@ -16,13 +16,26 @@ project plan sheet, tab "API & Swagger".
 | POST | `/api/auth/invitations/preview`, `/api/auth/invitations/accept` | Public | Uses the emailed token |
 | POST | `/api/auth/switch-organization` | JWT + cookie | `{membershipId}` |
 | GET | `/api/users/me` | JWT | Profile, current organization, plan, memberships |
-| GET, PATCH | `/api/organization` | OWNER | Name, model, bank account, plan |
+| GET, PATCH | `/api/organization` | OWNER | Name, model, bank account, plan, usage |
 | GET | `/api/teachers` | OWNER, Business center | List teachers |
 | PATCH | `/api/teachers/{id}/status` | OWNER, Business center | `ACTIVE` / `LOCKED` |
 | GET, POST | `/api/teachers/invitations` | OWNER, Business center | List open / send |
 | DELETE | `/api/teachers/invitations/{id}` | OWNER, Business center | Cancel |
 | GET, POST | `/api/rooms` | OWNER, Business center | List / create |
 | PATCH | `/api/rooms/{id}` | OWNER, Business center | Rename, resize, archive |
+| GET | `/api/students?q&status&page&size` | OWNER, TEACHER, PARENT, STUDENT | Only students the caller may see |
+| GET | `/api/students/{id}` | same | Enrollment history; `guardians` and `account` only for OWNER |
+| POST, PATCH | `/api/students`, `/api/students/{id}` | OWNER | Create; `{profile?, status?}` |
+| POST, DELETE | `/api/students/{id}/guardians`, `.../guardians/{guardianId}` | OWNER | Link `{guardianId}` or `{profile}`; end the link |
+| POST | `/api/students/{id}/invitation` | OWNER | `{email}` |
+| GET, POST | `/api/guardians?q&status&page&size` | OWNER | Search / create |
+| PATCH | `/api/guardians/{id}` | OWNER | `{profile?, status?}` |
+| POST | `/api/guardians/{id}/invitation` | OWNER | Uses the email in the profile |
+| GET | `/api/classes`, `/api/classes/{id}`, `/api/classes/{id}/enrollments` | OWNER, assigned TEACHER | Class, size, current and past students |
+| POST, PATCH | `/api/classes`, `/api/classes/{id}` | OWNER | `{details, status?}` |
+| POST, DELETE | `/api/classes/{id}/teachers`, `.../teachers/{teacherId}` | OWNER, Business center | Assign / unassign |
+| POST | `/api/classes/{id}/enrollments` | OWNER | `{studentId, startDate?}`; 409 `CLASS_FULL`, `ALREADY_ENROLLED` |
+| PATCH | `/api/classes/{id}/enrollments/{enrollmentId}` | OWNER | `{startDate}` or `{status: "WITHDRAWN", endDate?}` |
 | GET | `/api/admin/organizations?page&size` | SUPER_ADMIN | Operational data only |
 | POST | `/api/admin/organizations/{id}/subscriptions` | SUPER_ADMIN | `{plan, months, note}` |
 

@@ -4,6 +4,7 @@ import com.tutorhub.audit.service.AuditService;
 import com.tutorhub.common.exception.ApiException;
 import com.tutorhub.common.exception.NotFoundException;
 import com.tutorhub.common.security.CurrentUser;
+import com.tutorhub.common.time.BusinessTime;
 import com.tutorhub.organization.entity.Organization;
 import com.tutorhub.organization.entity.OrganizationModel;
 import com.tutorhub.organization.repository.OrganizationRepository;
@@ -15,21 +16,21 @@ import com.tutorhub.plan.entity.Subscription;
 import com.tutorhub.plan.repository.PlanRepository;
 import com.tutorhub.plan.repository.SubscriptionRepository;
 import java.time.Instant;
-import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.function.LongSupplier;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Decides what an organization may use. The plan is always read from the database, never from the JWT. */
 @Service
 @Transactional(readOnly = true, noRollbackFor = ApiException.class)
 public class PlanService {
-
-    private static final ZoneId ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
     private final PlanRepository plans;
     private final SubscriptionRepository subscriptions;
@@ -71,6 +72,27 @@ public class PlanService {
         }
     }
 
+    /** Call before creating or reopening a class. {@code used} runs after the organization is locked. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void requireClassSlot(UUID orgId, LongSupplier used) {
+        requireSlot(orgId, Plan::getMaxClasses, used);
+    }
+
+    /** Call before creating or restoring a student. {@code used} runs after the organization is locked. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void requireStudentSlot(UUID orgId, LongSupplier used) {
+        requireSlot(orgId, Plan::getMaxStudents, used);
+    }
+
+    /** The lock makes simultaneous requests count one after another, so they cannot both take the last slot. */
+    private void requireSlot(UUID orgId, Function<Plan, Integer> limit, LongSupplier used) {
+        organizations.findForUpdateById(orgId).orElseThrow(() -> new NotFoundException("Organization not found"));
+        Integer max = limit.apply(plans.findById(currentPlan(orgId)).orElseThrow());
+        if (max != null && used.getAsLong() >= max) {
+            throw ApiException.conflict("PLAN_LIMIT_REACHED", "The current plan does not allow more of these");
+        }
+    }
+
     /**
      * Activates a paid plan. The same plan extends the current end date; a different plan starts now
      * and replaces the running one.
@@ -92,7 +114,7 @@ public class PlanService {
         });
         Subscription created = subscriptions.save(new Subscription(orgId, code,
                 plans.findById(code).orElseThrow().getMonthlyPrice(), now,
-                base.atZone(ZONE).plusMonths(months).toInstant(), admin.userId(), note));
+                base.atZone(BusinessTime.ZONE).plusMonths(months).toInstant(), admin.userId(), note));
         audit.record(admin, orgId, "PLAN_ACTIVATED", "subscription", created.getId(),
                 Map.of("plan", before), Map.of("plan", code, "endsAt", created.getEndsAt().toString()));
         return summary(orgId);

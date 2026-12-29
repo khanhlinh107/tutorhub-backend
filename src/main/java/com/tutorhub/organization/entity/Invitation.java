@@ -10,6 +10,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.util.UUID;
 
 @Entity
 @Table(name = "invitations")
@@ -26,6 +27,14 @@ public class Invitation extends BaseEntity {
     @Column(name = "role", nullable = false, updatable = false, length = 20)
     private Role role;
 
+    /** Set for a STUDENT invitation: the profile the account will open. */
+    @Column(name = "student_id", updatable = false)
+    private UUID studentId;
+
+    /** Set for a PARENT invitation: the profile the account will open. */
+    @Column(name = "guardian_id", updatable = false)
+    private UUID guardianId;
+
     @Column(name = "token_hash", nullable = false, updatable = false, length = 64)
     private String tokenHash;
 
@@ -41,10 +50,13 @@ public class Invitation extends BaseEntity {
     protected Invitation() {
     }
 
-    public Invitation(Organization organization, String email, Role role, String tokenHash, Instant expiresAt) {
+    public Invitation(Organization organization, String email, Role role, UUID studentId, UUID guardianId,
+            String tokenHash, Instant expiresAt) {
         this.organization = organization;
         this.email = email;
         this.role = role;
+        this.studentId = studentId;
+        this.guardianId = guardianId;
         this.tokenHash = tokenHash;
         this.expiresAt = expiresAt;
     }
@@ -63,6 +75,14 @@ public class Invitation extends BaseEntity {
 
     public Role getRole() {
         return role;
+    }
+
+    public UUID getStudentId() {
+        return studentId;
+    }
+
+    public UUID getGuardianId() {
+        return guardianId;
     }
 
     public String getTokenHash() {

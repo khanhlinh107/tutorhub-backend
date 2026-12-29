@@ -3,15 +3,19 @@ package com.tutorhub.organization.service;
 import com.tutorhub.audit.service.AuditService;
 import com.tutorhub.common.exception.NotFoundException;
 import com.tutorhub.common.security.CurrentUser;
+import com.tutorhub.common.text.SearchText;
 import com.tutorhub.organization.dto.OrganizationResponse;
+import com.tutorhub.organization.dto.OrganizationResponse.Usage;
 import com.tutorhub.organization.dto.UpdateOrganizationRequest;
 import com.tutorhub.organization.entity.Organization;
 import com.tutorhub.organization.entity.OrganizationModel;
 import com.tutorhub.organization.repository.OrganizationRepository;
 import com.tutorhub.plan.entity.Feature;
 import com.tutorhub.plan.service.PlanService;
-import java.text.Normalizer;
-import java.util.Locale;
+import com.tutorhub.student.entity.ProfileStatus;
+import com.tutorhub.student.repository.StudentRepository;
+import com.tutorhub.studyclass.entity.ClassStatus;
+import com.tutorhub.studyclass.repository.StudyClassRepository;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -26,11 +30,16 @@ public class OrganizationService {
     private final OrganizationRepository organizations;
     private final PlanService plans;
     private final AuditService audit;
+    private final StudyClassRepository classes;
+    private final StudentRepository students;
 
-    public OrganizationService(OrganizationRepository organizations, PlanService plans, AuditService audit) {
+    public OrganizationService(OrganizationRepository organizations, PlanService plans, AuditService audit,
+            StudyClassRepository classes, StudentRepository students) {
         this.organizations = organizations;
         this.plans = plans;
         this.audit = audit;
+        this.classes = classes;
+        this.students = students;
     }
 
     @Transactional
@@ -43,7 +52,7 @@ public class OrganizationService {
     }
 
     public OrganizationResponse get(UUID orgId) {
-        return OrganizationResponse.of(getEntity(orgId), plans.summary(orgId));
+        return response(getEntity(orgId));
     }
 
     @Transactional
@@ -64,7 +73,13 @@ public class OrganizationService {
             org.setBankAccount(bank.bin(), bank.accountNo(), bank.accountName().strip());
         }
         audit.record(user, org.getId(), "ORGANIZATION_UPDATED", "organization", org.getId(), before, snapshot(org));
-        return OrganizationResponse.of(org, plans.summary(org.getId()));
+        return response(org);
+    }
+
+    private OrganizationResponse response(Organization org) {
+        return OrganizationResponse.of(org, plans.summary(org.getId()), new Usage(
+                classes.countByOrgIdAndStatusNot(org.getId(), ClassStatus.CLOSED),
+                students.countByOrgIdAndStatus(org.getId(), ProfileStatus.ACTIVE)));
     }
 
     private static Map<String, ?> snapshot(Organization o) {
@@ -75,8 +90,7 @@ public class OrganizationService {
 
     /** Readable part from the name plus a random suffix, so equal names never collide. */
     static String newSlug(String name) {
-        String base = Normalizer.normalize(name.toLowerCase(Locale.ROOT).replace('đ', 'd'), Normalizer.Form.NFD)
-                .replaceAll("\\p{M}", "").replaceAll("[^a-z0-9]+", "-").replaceAll("^-|-$", "");
+        String base = SearchText.normalize(name).replaceAll("[^a-z0-9]+", "-").replaceAll("^-|-$", "");
         if (base.length() > SLUG_BASE_LENGTH) {
             base = base.substring(0, SLUG_BASE_LENGTH).replaceAll("-$", "");
         }

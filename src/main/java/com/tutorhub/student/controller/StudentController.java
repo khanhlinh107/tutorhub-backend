@@ -1,0 +1,103 @@
+package com.tutorhub.student.controller;
+
+import com.tutorhub.common.api.PageResponse;
+import com.tutorhub.common.security.CurrentUser;
+import com.tutorhub.config.OpenApiConfig;
+import com.tutorhub.student.dto.GuardianDtos.LinkGuardianRequest;
+import com.tutorhub.student.dto.StudentDtos.InviteStudentRequest;
+import com.tutorhub.student.dto.StudentDtos.LinkedGuardian;
+import com.tutorhub.student.dto.StudentDtos.StudentDetail;
+import com.tutorhub.student.dto.StudentDtos.StudentProfile;
+import com.tutorhub.student.dto.StudentDtos.StudentResponse;
+import com.tutorhub.student.dto.StudentDtos.UpdateStudentRequest;
+import com.tutorhub.student.entity.ProfileStatus;
+import com.tutorhub.student.service.GuardianService;
+import com.tutorhub.student.service.StudentAccountService;
+import com.tutorhub.student.service.StudentService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/students")
+@Tag(name = "Students", description = "FR04 - OWNER manages; TEACHER, PARENT and STUDENT read what belongs to them")
+@SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)
+public class StudentController {
+
+    private final StudentService service;
+    private final GuardianService guardians;
+    private final StudentAccountService accounts;
+
+    public StudentController(StudentService service, GuardianService guardians, StudentAccountService accounts) {
+        this.service = service;
+        this.guardians = guardians;
+        this.accounts = accounts;
+    }
+
+    @GetMapping
+    @Operation(summary = "Search students by name or code (accents optional)")
+    public PageResponse<StudentResponse> list(@AuthenticationPrincipal CurrentUser user,
+            @RequestParam(required = false) String q, @RequestParam(required = false) ProfileStatus status,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+        return service.list(user, q, status, page, size);
+    }
+
+    @GetMapping("/{id}")
+    @Operation(summary = "Get a profile with its enrollment history; guardians and account only for OWNER")
+    public StudentDetail get(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID id) {
+        return service.get(user, id);
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Create a student; the code is generated when missing")
+    public StudentDetail create(@AuthenticationPrincipal CurrentUser user,
+            @Valid @RequestBody StudentProfile request) {
+        return service.create(user, request);
+    }
+
+    @PatchMapping("/{id}")
+    @Operation(summary = "Update the profile, archive or restore")
+    public StudentDetail update(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID id,
+            @Valid @RequestBody UpdateStudentRequest request) {
+        return service.update(user, id, request);
+    }
+
+    @PostMapping("/{id}/guardians")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Link an existing or a new guardian")
+    public LinkedGuardian linkGuardian(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID id,
+            @Valid @RequestBody LinkGuardianRequest request) {
+        return guardians.link(user, id, request);
+    }
+
+    @DeleteMapping("/{id}/guardians/{guardianId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "End the link; the guardian loses access at once and the history is kept")
+    public void unlinkGuardian(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID id,
+            @PathVariable UUID guardianId) {
+        guardians.unlink(user, id, guardianId);
+    }
+
+    @PostMapping("/{id}/invitation")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Invite the student to open an account; replaces an earlier invitation")
+    public void invite(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID id,
+            @Valid @RequestBody InviteStudentRequest request) {
+        accounts.inviteStudent(user, id, request.email());
+    }
+}

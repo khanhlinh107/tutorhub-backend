@@ -113,7 +113,7 @@ erDiagram
 ```
 
 - `memberships`: `UNIQUE (org_id, user_id, role)`. Một người có thể vừa là giáo viên vừa là phụ huynh trong cùng đơn vị; mỗi phiên làm việc chỉ dùng một vai trò.
-- **Trạng thái:** mục này đã được tạo trong migration `V2`. Hai cột `student_id`, `guardian_id` của `invitations` và mã OTP cho phụ huynh sẽ thêm khi làm chức năng tương ứng.
+- **Trạng thái:** mục này đã được tạo trong migration `V2`. Hai cột `student_id`, `guardian_id` của `invitations` được thêm trong `V3`. Mã OTP cho phụ huynh sẽ thêm khi làm cổng phụ huynh.
 - `refresh_tokens`: mỗi lần làm mới phiên sẽ đổi token. Dùng lại token cũ quá 10 giây bị coi là bị sao chép, và cả phiên đó bị thu hồi.
 - SUPER_ADMIN nằm ở `users.platform_role`, không có membership nên không tự động có quyền trong đơn vị nào.
 - Lớp nhỏ: chủ đơn vị kiêm giáo viên bằng chính vai trò OWNER, không cần membership TEACHER. Nâng lên Trung tâm cần gói Business và chỉ đổi `model`, không chuyển dữ liệu.
@@ -178,6 +178,7 @@ erDiagram
         uuid membership_id FK "OWNER hoặc TEACHER"
         date start_date
         date end_date
+        boolean active_marker "TRUE hoặc NULL"
     }
     enrollments {
         uuid id PK
@@ -208,7 +209,11 @@ erDiagram
 ```
 
 - `students`: `UNIQUE (org_id, code)` và `UNIQUE (org_id, user_id)`. `guardians`: `UNIQUE (org_id, user_id)`.
-- **Chống ghi danh trùng:** `UNIQUE (class_id, student_id, active_marker)`. `active_marker` là TRUE khi đang học, NULL khi đã rút. Vì NULL không bị coi là trùng, học sinh có thể rút rồi vào lại mà vẫn giữ các dòng cũ. Cách này chạy được trên cả PostgreSQL và H2 (H2 không hỗ trợ partial unique index). `student_guardians` làm tương tự với `(student_id, guardian_id, active_marker)`.
+- **Trạng thái:** đã tạo trong migration `V3`, trừ `registration_requests` và `classes.enrollment_open` (làm cùng tuyển sinh, FR06), `enrollments.discount_type`, `discount_value` (làm cùng học phí, FR09).
+- `students` và `guardians` có thêm cột `search_text` (chữ thường, bỏ dấu) để tìm "nguyen" ra "Nguyễn".
+- `guardians`: cần ít nhất email hoặc số điện thoại; `UNIQUE (org_id, email)`, vì email là tài khoản của phụ huynh.
+- **Chống ghi danh trùng:** `UNIQUE (class_id, student_id, active_marker)`. `active_marker` là TRUE khi đang học, NULL khi đã rút. Vì NULL không bị coi là trùng, học sinh có thể rút rồi vào lại mà vẫn giữ các dòng cũ. Cách này chạy được trên cả PostgreSQL và H2 (H2 không hỗ trợ partial unique index). `student_guardians` và `class_teachers` làm tương tự với `(student_id, guardian_id, active_marker)` và `(class_id, membership_id, active_marker)`.
+- **Rút lớp:** chỉ ghi `end_date` và đổi trạng thái, không xóa dòng. Vào lại thì tạo dòng mới, và ngày vào phải sau ngày học cuối lần trước để một buổi không bị tính tiền hai lần. Hủy trước ngày vào học thì `end_date` là ngày liền trước `start_date`, nghĩa là không tính buổi nào.
 - **Sĩ số:** khóa dòng `classes` trong transaction trước khi đếm và ghi danh, để hai yêu cầu cùng lúc không vượt chỗ.
 
 ## 5. Lịch học và điểm danh (FR07, FR08)
@@ -496,4 +501,4 @@ Mỗi bảng nghiệp vụ có index bắt đầu bằng `org_id`. Các truy v�
 | 5–6 | Mục 6 (nhắc phí ở sprint 8), sau đó phần bài tập, tài liệu của mục 7 |
 | 8 | Điểm, nhận xét, thông báo, nhắc phí |
 
-`invitations.student_id` và `guardian_id` được thêm ở sprint 3, khi đã có bảng `students` và `guardians`.
+`invitations.student_id` và `guardian_id` đã được thêm ở sprint 3, cùng bảng `students` và `guardians`.

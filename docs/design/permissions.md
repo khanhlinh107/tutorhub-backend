@@ -50,6 +50,8 @@
 ¹ Chỉ có ở mô hình Trung tâm, cần gói Business. Các trường hợp khác bị chặn ở API, không chỉ ẩn menu.
 ² Chỉ dữ liệu đã phát hành hoặc đã công bố, không thấy bản nháp.
 
+Phụ huynh và học sinh xem lớp, ghi danh qua hồ sơ học sinh (`GET /api/students/{id}`), không mở được trang lớp hay danh sách bạn cùng lớp. Lớp nháp chỉ chủ đơn vị thấy.
+
 Bảng này cho biết vai trò nào được làm gì. Đơn vị còn phải có gói cước chứa chức năng đó; xem [plans.md](plans.md).
 
 Khách chưa đăng nhập xem được bảng giá, lớp đang mở tuyển và gửi yêu cầu đăng ký. Trang này không trả về danh sách hay thông tin học sinh.

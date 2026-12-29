@@ -1,0 +1,494 @@
+# ERD và cách ly dữ liệu theo đơn vị
+
+## 1. Quy tắc chung
+
+Nhiều đơn vị dùng chung một database và một schema. Mỗi dòng dữ liệu nghiệp vụ thuộc đúng một đơn vị, xác định bằng `org_id`.
+
+1. **Bảng nghiệp vụ luôn có `org_id NOT NULL`.** Chỉ các bảng ở mục 2 là ngoại lệ.
+2. **`org_id` lấy từ JWT đã xác thực**, không nhận từ body, query hay header. Webhook có `orgId` trên URL, nhưng chỉ được chấp nhận khi chữ ký khớp khóa của đúng đơn vị đó.
+3. **Mọi truy vấn đều lọc theo `org_id`**, kể cả khi tìm theo `id`: dùng `findByIdAndOrgId`, không dùng `findById`.
+4. **Database chặn liên kết chéo đơn vị.** Bảng cha có `UNIQUE (org_id, id)`; bảng con dùng khóa ngoại kép, ví dụ `FOREIGN KEY (org_id, class_id) REFERENCES classes (org_id, id)`. Nhờ vậy, dù code sai cũng không thể ghi danh học sinh của đơn vị A vào lớp của đơn vị B.
+5. **Không xóa cứng dữ liệu có lịch sử.** Dùng trạng thái hoặc ngày kết thúc.
+
+Quy ước kiểu dữ liệu: khóa chính là UUID; tiền là `DECIMAL(15,0)` (đồng); thời điểm lưu theo UTC, ngày học và kỳ học phí theo `Asia/Ho_Chi_Minh`. Các bảng đều có `created_at`, bảng sửa được có thêm `updated_at` (không vẽ trong ERD).
+
+Trong sơ đồ, `FK` ở cột trỏ tới bảng nghiệp vụ nghĩa là khóa ngoại kép cùng `org_id`.
+
+## 2. Bảng không bắt buộc `org_id`
+
+| Bảng | Lý do |
+|---|---|
+| `organizations` | Chính là đơn vị |
+| `plans` | Danh mục gói cước dùng chung cho mọi đơn vị |
+| `users` | Một người có thể tham gia nhiều đơn vị bằng một tài khoản |
+| `refresh_tokens`, `auth_tokens` | Gắn với tài khoản, không gắn với đơn vị |
+| `audit_events`, `notifications` | Có `org_id` nhưng được phép NULL, dành cho thao tác và thông báo cấp nền tảng của SUPER_ADMIN |
+
+## 3. Tài khoản và đơn vị (FR01–FR03, FR23, FR24)
+
+```mermaid
+erDiagram
+    users ||--o{ memberships : "tham gia"
+    organizations ||--o{ memberships : "có thành viên"
+    organizations ||--o{ invitations : "gửi"
+    organizations ||--o{ rooms : "có"
+    organizations ||--o{ audit_events : "ghi"
+    users ||--o{ refresh_tokens : "phiên"
+    users ||--o{ auth_tokens : "mã dùng một lần"
+    users ||--o{ audit_events : "thực hiện"
+
+    organizations {
+        uuid id PK
+        string name
+        string slug UK
+        string model "SMALL_CLASS, CENTER"
+        string status "ACTIVE, LOCKED"
+        string bank_bin
+        string bank_account_no
+        string bank_account_name
+    }
+    users {
+        uuid id PK
+        string email UK "lưu chữ thường"
+        string password_hash "BCrypt"
+        string full_name
+        timestamp email_verified_at
+        string platform_role "NULL hoặc SUPER_ADMIN"
+        string status "PENDING, ACTIVE, LOCKED"
+    }
+    memberships {
+        uuid id PK
+        uuid org_id FK
+        uuid user_id FK
+        string role "OWNER, TEACHER, PARENT, STUDENT"
+        string status "ACTIVE, LOCKED"
+    }
+    invitations {
+        uuid id PK
+        uuid org_id FK
+        string email
+        string role "TEACHER, PARENT, STUDENT"
+        uuid student_id FK "khi mời học sinh"
+        uuid guardian_id FK "khi mời phụ huynh"
+        string token_hash UK
+        timestamp expires_at
+        timestamp accepted_at
+    }
+    rooms {
+        uuid id PK
+        uuid org_id FK
+        string name
+        int capacity
+        string status "ACTIVE, ARCHIVED"
+    }
+    refresh_tokens {
+        uuid id PK
+        uuid user_id FK
+        string token_hash UK
+        timestamp expires_at
+        timestamp revoked_at
+    }
+    auth_tokens {
+        uuid id PK
+        uuid user_id FK
+        string purpose "VERIFY_EMAIL, RESET_PASSWORD, OTP"
+        string token_hash
+        int attempts
+        timestamp expires_at
+        timestamp used_at
+    }
+    audit_events {
+        uuid id PK
+        uuid org_id FK "NULL với thao tác nền tảng"
+        uuid actor_user_id FK
+        string action
+        string entity_type
+        uuid entity_id
+        json before_data "không chứa mật khẩu, khóa"
+        json after_data
+    }
+```
+
+- `memberships`: `UNIQUE (org_id, user_id, role)`. Một người có thể vừa là giáo viên vừa là phụ huynh trong cùng đơn vị; mỗi phiên làm việc chỉ dùng một vai trò.
+- SUPER_ADMIN nằm ở `users.platform_role`, không có membership nên không tự động có quyền trong đơn vị nào.
+- Lớp nhỏ: chủ đơn vị kiêm giáo viên bằng chính vai trò OWNER, không cần membership TEACHER. Nâng lên Trung tâm cần gói Business và chỉ đổi `model`, không chuyển dữ liệu.
+- Hai bảng gói cước `plans` và `subscriptions` nằm ở [plans.md](plans.md).
+
+## 4. Hồ sơ, lớp và tuyển sinh (FR04–FR06)
+
+```mermaid
+erDiagram
+    users |o--o{ students : "tài khoản"
+    users |o--o{ guardians : "tài khoản"
+    students ||--o{ student_guardians : "có"
+    guardians ||--o{ student_guardians : "giám hộ"
+    classes ||--o{ class_teachers : "phân công"
+    memberships ||--o{ class_teachers : "dạy"
+    classes ||--o{ enrollments : "có"
+    students ||--o{ enrollments : "ghi danh"
+    classes ||--o{ registration_requests : "nhận"
+    registration_requests |o--o| enrollments : "tạo khi duyệt"
+
+    students {
+        uuid id PK
+        uuid org_id FK
+        uuid user_id FK "NULL khi chưa có tài khoản"
+        string code
+        string full_name
+        date date_of_birth
+        string status "ACTIVE, ARCHIVED"
+    }
+    guardians {
+        uuid id PK
+        uuid org_id FK
+        uuid user_id FK "NULL khi chưa có tài khoản"
+        string full_name
+        string email
+        string phone
+        string status "ACTIVE, ARCHIVED"
+    }
+    student_guardians {
+        uuid id PK
+        uuid org_id FK
+        uuid student_id FK
+        uuid guardian_id FK
+        string relationship
+        timestamp confirmed_at "chủ đơn vị duyệt"
+        timestamp ended_at "gỡ liên kết, giữ lịch sử"
+        boolean active_marker "TRUE hoặc NULL"
+    }
+    classes {
+        uuid id PK
+        uuid org_id FK
+        string name
+        string subject
+        int capacity
+        string status "DRAFT, ACTIVE, CLOSED"
+        boolean enrollment_open "hiện ở trang tuyển sinh"
+    }
+    class_teachers {
+        uuid id PK
+        uuid org_id FK
+        uuid class_id FK
+        uuid membership_id FK "OWNER hoặc TEACHER"
+        date start_date
+        date end_date
+    }
+    enrollments {
+        uuid id PK
+        uuid org_id FK
+        uuid class_id FK
+        uuid student_id FK
+        date start_date "tính cả ngày này"
+        date end_date "tính cả ngày này"
+        string status "ACTIVE, WITHDRAWN"
+        boolean active_marker "TRUE hoặc NULL"
+        string discount_type "NONE, PERCENT, AMOUNT"
+        decimal discount_value
+    }
+    registration_requests {
+        uuid id PK
+        uuid org_id FK
+        uuid class_id FK
+        uuid enrollment_id FK "có sau khi duyệt"
+        string student_name
+        string guardian_name
+        string contact_email
+        string contact_phone
+        string verify_token_hash
+        timestamp verify_expires_at
+        timestamp contact_verified_at
+        string status "UNVERIFIED, PENDING, WAITLISTED, APPROVED, REJECTED"
+    }
+```
+
+- `students`: `UNIQUE (org_id, code)` và `UNIQUE (org_id, user_id)`. `guardians`: `UNIQUE (org_id, user_id)`.
+- **Chống ghi danh trùng:** `UNIQUE (class_id, student_id, active_marker)`. `active_marker` là TRUE khi đang học, NULL khi đã rút. Vì NULL không bị coi là trùng, học sinh có thể rút rồi vào lại mà vẫn giữ các dòng cũ. Cách này chạy được trên cả PostgreSQL và H2 (H2 không hỗ trợ partial unique index). `student_guardians` làm tương tự với `(student_id, guardian_id, active_marker)`.
+- **Sĩ số:** khóa dòng `classes` trong transaction trước khi đếm và ghi danh, để hai yêu cầu cùng lúc không vượt chỗ.
+
+## 5. Lịch học và điểm danh (FR07, FR08)
+
+```mermaid
+erDiagram
+    classes ||--o{ schedules : "lịch lặp"
+    schedules |o--o{ class_sessions : "sinh ra"
+    classes ||--o{ class_sessions : "có"
+    rooms |o--o{ class_sessions : "diễn ra tại"
+    memberships ||--o{ class_sessions : "đứng lớp"
+    class_sessions |o--o{ class_sessions : "được học bù bởi"
+    class_sessions ||--o{ attendance : "có"
+    enrollments ||--o{ attendance : "của"
+
+    schedules {
+        uuid id PK
+        uuid org_id FK
+        uuid class_id FK
+        uuid room_id FK "NULL với Lớp nhỏ"
+        uuid teacher_membership_id FK
+        int day_of_week
+        time start_time
+        time end_time
+        date effective_from
+        date effective_to
+    }
+    class_sessions {
+        uuid id PK
+        uuid org_id FK
+        uuid class_id FK
+        uuid schedule_id FK "NULL nếu tạo tay"
+        uuid room_id FK
+        uuid teacher_membership_id FK
+        date original_date "không đổi khi dời buổi"
+        timestamp starts_at
+        timestamp ends_at
+        string status "SCHEDULED, HELD, CANCELLED"
+        uuid makeup_of_session_id FK "chỉ có ở buổi bù"
+    }
+    attendance {
+        uuid id PK
+        uuid org_id FK
+        uuid session_id FK
+        uuid enrollment_id FK
+        string status "PRESENT, LATE, ABSENT_EXCUSED, ABSENT_UNEXCUSED"
+        int late_minutes
+        string note
+        uuid recorded_by FK "users"
+    }
+```
+
+- `attendance`: `UNIQUE (session_id, enrollment_id)`, nên lưu lại nhiều lần không tạo dòng trùng.
+- `class_sessions`: `UNIQUE (schedule_id, original_date)`, nên sinh buổi nhiều lần không bị trùng.
+- Buổi bù trỏ về buổi gốc qua `makeup_of_session_id`. Buổi gốc có thể bị hủy (cả lớp học bù) hoặc vẫn diễn ra (chỉ học sinh vắng có phép học bù).
+- Trùng giáo viên hoặc phòng khi `starts_at < ends_at` của buổi kia và ngược lại, bỏ qua buổi đã hủy. Service khóa dòng giáo viên và phòng trước khi kiểm tra.
+
+## 6. Học phí, thanh toán và nhắc phí (FR09–FR12, FR25)
+
+```mermaid
+erDiagram
+    classes ||--o{ fee_policies : "các phiên bản"
+    enrollments ||--o{ invoices : "theo kỳ"
+    fee_policies ||--o{ invoices : "áp dụng"
+    invoices ||--|{ invoice_items : "gồm"
+    invoices |o--o{ payments : "được trả bởi"
+    payment_events |o--o| payments : "tạo"
+    organizations ||--o{ payment_events : "nhận"
+    organizations ||--o{ integrations : "cấu hình"
+    organizations ||--o| reminder_settings : "có"
+    invoices ||--o{ reminder_logs : "được nhắc"
+
+    fee_policies {
+        uuid id PK
+        uuid org_id FK
+        uuid class_id FK
+        int version
+        string fee_type "MONTHLY, PER_SESSION"
+        decimal unit_price
+        string excused_absence_rule "DEDUCT, CHARGE"
+        date effective_from "ngày đầu kỳ"
+    }
+    invoices {
+        uuid id PK
+        uuid org_id FK
+        uuid enrollment_id FK
+        uuid fee_policy_id FK
+        string code "mã phiếu, dùng cho VietQR"
+        date period_start "ngày đầu tháng"
+        date due_date
+        decimal total_amount
+        json calculation_snapshot "giá, số buổi, giảm giá"
+        string status "DRAFT, ISSUED, CANCELLED"
+        boolean live_marker "TRUE hoặc NULL"
+        timestamp issued_at
+    }
+    invoice_items {
+        uuid id PK
+        uuid org_id FK
+        uuid invoice_id FK
+        string type "TUITION, DISCOUNT, ADJUSTMENT"
+        string description
+        decimal amount "âm nếu là khoản giảm"
+        uuid adjusts_invoice_id FK "phiếu cũ được điều chỉnh"
+    }
+    payments {
+        uuid id PK
+        uuid org_id FK
+        uuid invoice_id FK "NULL khi chưa khớp phiếu"
+        uuid payment_event_id FK "NULL nếu ghi tay"
+        string method "CASH, TRANSFER, GATEWAY"
+        decimal amount
+        string status "PENDING, CONFIRMED, REJECTED"
+        string receipt_no
+        uuid confirmed_by FK "users"
+        timestamp confirmed_at
+    }
+    payment_events {
+        uuid id PK
+        uuid org_id FK
+        string provider
+        string provider_event_id
+        decimal amount
+        string reference
+        json payload
+        string match_status "MATCHED, MISMATCHED, UNMATCHED"
+    }
+    integrations {
+        uuid id PK
+        uuid org_id FK
+        string type "PAYMENT, ZALO_OA"
+        string provider
+        string encrypted_secret
+        string status "MOCK, CONNECTED, DISCONNECTED"
+    }
+    reminder_settings {
+        uuid id PK
+        uuid org_id FK
+        boolean enabled
+        json offsets_days "ví dụ -3, 0, 3"
+        json channels "ZALO, EMAIL, IN_APP"
+    }
+    reminder_logs {
+        uuid id PK
+        uuid org_id FK
+        uuid invoice_id FK
+        uuid guardian_id FK
+        string channel
+        string dedupe_key
+        string status "PENDING, SENT, FAILED, SKIPPED"
+        int attempts
+        string last_error
+    }
+```
+
+- `fee_policies`: `UNIQUE (class_id, version)` và `UNIQUE (class_id, effective_from)`. Đổi giá là thêm phiên bản mới, không sửa phiên bản cũ.
+- `invoices`: `UNIQUE (enrollment_id, period_start, live_marker)`. Phiếu hủy có `live_marker` NULL nên có thể lập lại. `UNIQUE (org_id, code)`.
+- Phiếu đã phát hành không được sửa số tiền hay các dòng chi tiết.
+- **Còn nợ = `total_amount` − tổng `payments` có trạng thái CONFIRMED.** Không lưu số nợ thành cột. "Đóng một phần", "đã đóng", "quá hạn" cũng được suy ra khi đọc.
+- `payment_events`: `UNIQUE (org_id, provider, provider_event_id)`, nên webhook gửi lặp chỉ ghi một lần. `payments`: `UNIQUE (payment_event_id)` và `UNIQUE (org_id, receipt_no)`.
+- `reminder_logs`: `UNIQUE (org_id, dedupe_key)`; khóa gồm phiếu, người nhận, mốc nhắc và kênh.
+
+## 7. Học tập và thông báo (FR14–FR20)
+
+```mermaid
+erDiagram
+    classes ||--o{ assignments : "giao"
+    assignments ||--o{ submissions : "nhận"
+    enrollments ||--o{ submissions : "nộp"
+    classes ||--o{ materials : "có"
+    files ||--o{ materials : "nội dung"
+    assignments |o--o{ files : "đính kèm"
+    submissions |o--o{ files : "đính kèm"
+    classes ||--o{ assessments : "đầu điểm"
+    assessments ||--o{ scores : "có"
+    enrollments ||--o{ scores : "đạt"
+    enrollments ||--o{ remarks : "được nhận xét"
+    users ||--o{ notifications : "nhận"
+
+    assignments {
+        uuid id PK
+        uuid org_id FK
+        uuid class_id FK
+        string title
+        string description
+        timestamp due_at
+        decimal max_score
+        boolean allow_resubmit
+        string status "DRAFT, PUBLISHED, CLOSED"
+    }
+    submissions {
+        uuid id PK
+        uuid org_id FK
+        uuid assignment_id FK
+        uuid enrollment_id FK
+        int attempt_no
+        string content
+        boolean is_late
+        timestamp submitted_at
+        decimal score
+        string feedback
+        timestamp grade_published_at
+    }
+    files {
+        uuid id PK
+        uuid org_id FK
+        uuid assignment_id FK "NULL nếu không thuộc bài tập"
+        uuid submission_id FK "NULL nếu không thuộc bài nộp"
+        string storage_key UK "tên ngẫu nhiên, lưu ngoài DB"
+        string original_name
+        string content_type
+        bigint size_bytes
+        uuid uploaded_by FK "users"
+    }
+    materials {
+        uuid id PK
+        uuid org_id FK
+        uuid class_id FK
+        uuid file_id FK
+        string title
+        string description
+        timestamp removed_at
+    }
+    assessments {
+        uuid id PK
+        uuid org_id FK
+        uuid class_id FK
+        string title
+        string term
+        date assessed_on
+        decimal max_score
+        timestamp published_at
+    }
+    scores {
+        uuid id PK
+        uuid org_id FK
+        uuid assessment_id FK
+        uuid enrollment_id FK
+        decimal score
+    }
+    remarks {
+        uuid id PK
+        uuid org_id FK
+        uuid enrollment_id FK
+        string term
+        string content
+        timestamp published_at
+    }
+    notifications {
+        uuid id PK
+        uuid org_id FK "NULL với thông báo nền tảng"
+        uuid user_id FK
+        string type
+        string title
+        string body
+        timestamp read_at
+    }
+```
+
+- `submissions`: `UNIQUE (assignment_id, enrollment_id, attempt_no)`; `scores`: `UNIQUE (assessment_id, enrollment_id)`.
+- Điểm phải nằm trong khoảng 0 đến `max_score`, kiểm tra ở service.
+- Phụ huynh và học sinh chỉ thấy điểm, nhận xét khi thời điểm công bố khác NULL.
+
+## 8. Index
+
+Mỗi bảng nghiệp vụ có index bắt đầu bằng `org_id`. Các truy vấn thường dùng cần thêm:
+
+| Bảng | Index | Dùng cho |
+|---|---|---|
+| `memberships` | `(user_id, status)` | Danh sách đơn vị khi đăng nhập |
+| `enrollments` | `(org_id, class_id, status)`, `(org_id, student_id)` | Danh sách lớp, kiểm tra quyền phụ huynh và học sinh |
+| `class_sessions` | `(org_id, starts_at)`, `(org_id, teacher_membership_id, starts_at)`, `(org_id, room_id, starts_at)` | Lịch tuần, kiểm tra trùng |
+| `invoices` | `(org_id, status, due_date)` | Công nợ, nhắc phí |
+| `payments` | `(org_id, invoice_id, status)`, `(org_id, confirmed_at)` | Số còn nợ, doanh thu thực thu |
+| `notifications` | `(org_id, user_id, read_at)` | Hộp thông báo |
+| `audit_events` | `(org_id, created_at)` | Tra cứu nhật ký |
+
+## 9. Thứ tự tạo bảng
+
+| Sprint | Bảng |
+|---|---|
+| 2 | Mục 3, `plans` và `subscriptions` |
+| 3 | Mục 4 |
+| 4 | Mục 5 |
+| 5–6 | Mục 6 (nhắc phí ở sprint 8), sau đó phần bài tập, tài liệu của mục 7 |
+| 8 | Điểm, nhận xét, thông báo, nhắc phí |
+
+`invitations.student_id` và `guardian_id` được thêm ở sprint 3, khi đã có bảng `students` và `guardians`.

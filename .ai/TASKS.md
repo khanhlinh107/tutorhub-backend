@@ -10,7 +10,8 @@ Full backlog (T01–T58) lives in the project plan Google Sheet ("Task chi tiế
 | IOC 939 | Accounts, organizations and tenant isolation, FR01–FR03 (T07–T12) | Implemented and tested, waiting for mentor review | `TenantIsolationTests` on H2 and PostgreSQL |
 | IOC 940 | Students, guardians, classes and enrollments, FR04–FR05, plus teacher assignment | Implemented and tested, waiting for mentor review | `EnrollmentTests`, `StudentAccessTests` on H2 and PostgreSQL |
 | IOC 941 | Online admissions (FR06) and Excel import (FR22, import only; export is not part of this task) | Implemented and tested, waiting for mentor review | `RegistrationTests`, `StudentImportTests` on H2 and PostgreSQL |
-| IOC 942 | Timetable and make-up lessons, FR07 | Backend implemented and tested | `ScheduleTests` on H2 and PostgreSQL |
-| IOC 943 | Attendance, FR08 | Backend implemented and tested | `AttendanceTests` on H2 and PostgreSQL |
+| IOC 942 | Timetable and make-up lessons, FR07 | Implemented and tested, screens included | `ScheduleTests` on H2 and PostgreSQL; pictures in `tutorhub-frontend/docs/evidence/sprint4` |
+| IOC 943 | Attendance, FR08 | Implemented and tested, screens included | `AttendanceTests` on H2 and PostgreSQL; same pictures |
+| IOC 944 | Deployment with HTTPS and mid-term demo (T52) | Prepared and tested in CI. Still open: a hosting account, the public address, and the mentor's feedback | [docs/deploy.md](../docs/deploy.md), [docs/demo-giua-ky.md](../docs/demo-giua-ky.md), [docs/feedback.md](../docs/feedback.md) |
 | PLAN | Free / Premium / Business plans ([design](../docs/design/plans.md)) | Activation, teacher, room, class and student limits and the Excel feature check implemented; the rest follows the sprints in the design. Scope change needs mentor approval | `docs/design/plans.md` |
 | T03 | Foundation ERD & Flyway migration | Accounts done in V2, students and classes in V3, admissions in V4 | |

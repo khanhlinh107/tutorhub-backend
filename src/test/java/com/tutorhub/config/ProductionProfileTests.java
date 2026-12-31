@@ -1,0 +1,158 @@
+package com.tutorhub.config;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.tutorhub.common.time.BusinessTime;
+import com.tutorhub.demo.DemoData;
+import com.tutorhub.support.PostgresTest;
+import com.tutorhub.support.TestSupportConfig;
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.YearMonth;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/** Runs the prod profile as it runs behind an HTTPS proxy: a real port, PostgreSQL, the website and sample data. */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+        "APP_FRONTEND_URL=https://tutorhub.example", "APP_MAIL_MODE=log", "DB_USERNAME=set-by-the-initializer",
+        "DB_PASSWORD=set-by-the-initializer", "APP_DEMO_PASSWORD=" + ProductionProfileTests.PASSWORD})
+@ActiveProfiles("prod")
+@ContextConfiguration(initializers = PostgresTest.Server.class)
+@Import(TestSupportConfig.class)
+class ProductionProfileTests {
+
+    static final String PASSWORD = "mat-khau-mau-123";
+    private static final String INDEX = "<!doctype html><title>TutorHub</title>" + " ".repeat(3000);
+
+    @TempDir
+    private static Path website;
+
+    @LocalServerPort
+    private int port;
+    @Autowired
+    private JsonMapper mapper;
+    @Autowired
+    private DemoData demoData;
+
+    private final HttpClient http = HttpClient.newHttpClient();
+
+    @DynamicPropertySource
+    static void website(DynamicPropertyRegistry registry) throws IOException {
+        Files.writeString(website.resolve("index.html"), INDEX);
+        Files.createDirectory(website.resolve("assets"));
+        Files.writeString(website.resolve("assets/app-1a2b.js"), "console.log('TutorHub')");
+        registry.add("app.web-dir", website::toString);
+    }
+
+    @Test
+    void everyPageAddressOpensTheWebsite() throws Exception {
+        for (String path : new String[] {"/", "/index.html", "/classes/123/attendance", "/enroll/trung-tam"}) {
+            HttpResponse<String> page = send(get(path));
+            assertThat(page.statusCode()).as(path).isEqualTo(200);
+            assertThat(page.body()).isEqualTo(INDEX);
+            assertThat(page.headers().firstValue("Content-Type")).hasValueSatisfying(t -> assertThat(t).startsWith("text/html"));
+            assertThat(page.headers().firstValue("Cache-Control")).hasValue("no-cache");
+            assertThat(page.headers().firstValue("Content-Security-Policy"))
+                    .hasValueSatisfying(policy -> assertThat(policy).contains("default-src 'self'"));
+        }
+        HttpResponse<String> script = send(get("/assets/app-1a2b.js"));
+        assertThat(script.headers().firstValue("Cache-Control"))
+                .hasValueSatisfying(cache -> assertThat(cache).contains("immutable"));
+        // An old file name must not be answered with a page
+        assertThat(send(get("/assets/app-old.js")).statusCode()).isEqualTo(404);
+        assertThat(send(get("/").header("Accept-Encoding", "gzip")).headers().firstValue("Content-Encoding"))
+                .hasValue("gzip");
+    }
+
+    @Test
+    void developmentToolsAndUnknownEndpointsAreClosed() throws Exception {
+        assertThat(send(get("/v3/api-docs")).body()).isEqualTo(INDEX);
+        assertThat(send(get("/swagger-ui.html")).body()).isEqualTo(INDEX);
+        assertThat(send(get("/h2-console")).body()).isEqualTo(INDEX);
+        assertThat(send(get("/api/does-not-exist")).statusCode()).isEqualTo(401);
+        assertThat(send(get("/actuator/env")).statusCode()).isEqualTo(401);
+        assertThat(send(request("/classes").POST(HttpRequest.BodyPublishers.noBody())).statusCode()).isEqualTo(401);
+        assertThat(send(get("/actuator/health")).body()).contains("\"UP\"").doesNotContain("PostgreSQL");
+        assertThat(send(get("/actuator/health/readiness")).statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    void theProxyTellsTheSchemeAndTheClientAddress() throws Exception {
+        HttpResponse<String> secure = send(get("/api/health").header("X-Forwarded-Proto", "https"));
+        assertThat(secure.headers().firstValue("Strict-Transport-Security")).isPresent();
+
+        // One visitor using up the limit does not lock out the others behind the same proxy
+        Map<String, String> unknown = Map.of("email", "nobody@example.com");
+        int last = 0;
+        for (int i = 0; i < 100 && last != 429; i++) {
+            last = send(post("/api/auth/forgot-password", unknown).header("X-Forwarded-For", "203.0.113.1")).statusCode();
+        }
+        assertThat(last).isEqualTo(429);
+        assertThat(send(post("/api/auth/forgot-password", unknown).header("X-Forwarded-For", "203.0.113.2")).statusCode())
+                .isEqualTo(202);
+    }
+
+    @Test
+    void sampleAccountsWorkAndSurviveARestart() throws Exception {
+        demoData.run(null);
+        String owner = login(DemoData.OWNER);
+        JsonNode classes = json(get("/api/classes").header("Authorization", owner));
+        assertThat(classes).extracting(c -> c.path("name").asString()).containsExactlyInAnyOrder("Toán 9A", "Anh 8", "Văn 7");
+        for (JsonNode studyClass : classes) {
+            JsonNode month = json(get("/api/classes/%s/attendance?month=%s".formatted(studyClass.path("id").asString(),
+                    YearMonth.now(BusinessTime.ZONE).minusMonths(1))).header("Authorization", owner));
+            assertThat(month.path("lessons")).isNotEmpty()
+                    .allSatisfy(lesson -> assertThat(lesson.path("status").asString()).isIn("HELD", "CANCELLED"));
+        }
+        assertThat(json(get("/api/classes").header("Authorization", login(DemoData.TEACHER)))).hasSize(1);
+        assertThat(json(get("/api/students").header("Authorization", login(DemoData.PARENT))).path("items")).hasSize(2);
+        assertThat(json(get("/api/students").header("Authorization", login(DemoData.STUDENT))).path("items")).hasSize(1);
+    }
+
+    private String login(String email) throws Exception {
+        HttpResponse<String> response = send(post("/api/auth/login", Map.of("email", email, "password", PASSWORD)));
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+        assertThat(response.headers().firstValue("Set-Cookie"))
+                .hasValueSatisfying(cookie -> assertThat(cookie).contains("Secure", "HttpOnly", "SameSite=Strict"));
+        return "Bearer " + mapper.readTree(response.body()).path("accessToken").asString();
+    }
+
+    private HttpRequest.Builder request(String path) {
+        return HttpRequest.newBuilder(URI.create("http://localhost:" + port + path));
+    }
+
+    private HttpRequest.Builder get(String path) {
+        return request(path).GET();
+    }
+
+    private HttpRequest.Builder post(String path, Object body) {
+        return request(path).header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(body)));
+    }
+
+    private JsonNode json(HttpRequest.Builder request) throws Exception {
+        HttpResponse<String> response = send(request);
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+        return mapper.readTree(response.body());
+    }
+
+    private HttpResponse<String> send(HttpRequest.Builder request) throws Exception {
+        return http.send(request.build(), HttpResponse.BodyHandlers.ofString());
+    }
+}

@@ -28,7 +28,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Stateless JWT security. Every endpoint must be listed here with the roles that may call it;
- * anything not listed is denied, so a new endpoint can never be open by accident.
+ * anything not listed under /api is denied, so a new endpoint can never be open by accident.
  * Object-level checks (same organization, assigned class, own child) happen in the services.
  */
 @Configuration
@@ -37,7 +37,7 @@ public class SecurityConfig {
     private static final String[] PUBLIC_PATHS = {
             "/api/health",
             "/api/public/**",
-            "/actuator/health",
+            "/actuator/health/**",
             "/v3/api-docs/**",
             "/swagger-ui/**",
             "/swagger-ui.html",
@@ -45,14 +45,23 @@ public class SecurityConfig {
             "/error"
     };
 
+    /** The website only runs its own files. Not sent in development, where Swagger UI needs inline scripts. */
+    private static final String WEBSITE_POLICY = "default-src 'self'; img-src 'self' data: blob:; object-src 'none'; "
+            + "base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http, JsonMapper mapper, JwtService jwt,
-            AccessService access) throws Exception {
+            AccessService access, @Value("${app.web-dir:}") String webDir) throws Exception {
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(Customizer.withDefaults())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .headers(h -> h.frameOptions(f -> f.sameOrigin())) // allow H2 console frames in dev
+                .headers(h -> {
+                    h.frameOptions(f -> f.sameOrigin()); // allow H2 console frames in dev
+                    if (!webDir.isEmpty()) {
+                        h.contentSecurityPolicy(c -> c.policyDirectives(WEBSITE_POLICY));
+                    }
+                })
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth -> auth
@@ -71,6 +80,10 @@ public class SecurityConfig {
                                 "/api/sessions/**")
                         .hasAnyRole("OWNER", "TEACHER")
                         .requestMatchers("/api/students/**", "/api/guardians/**", "/api/classes/**").hasRole("OWNER")
+                        .requestMatchers("/api/**", "/actuator/**").denyAll()
+                        // Everything else is the website, see WebsiteConfig
+                        .requestMatchers(HttpMethod.GET).permitAll()
+                        .requestMatchers(HttpMethod.HEAD).permitAll()
                         .anyRequest().denyAll())
                 .addFilterBefore(new JwtAuthenticationFilter(jwt, access), UsernamePasswordAuthenticationFilter.class)
                 .exceptionHandling(e -> e

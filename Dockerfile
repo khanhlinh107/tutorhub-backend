@@ -1,0 +1,31 @@
+# syntax=docker/dockerfile:1
+# The website and the API in one image, so a deployment has one address and needs no CORS.
+# How to run it: docs/deploy.md
+
+FROM node:24-alpine AS web
+# The commit of tutorhub-frontend that belongs to this version of the API
+ARG FRONTEND_REF=c8bb86b08402a953b6e4b093fe010a1fd5804c02
+WORKDIR /web
+ADD https://github.com/khanhlinh107/tutorhub-frontend.git#${FRONTEND_REF} .
+RUN npm ci && npm run build
+
+FROM maven:3.9-eclipse-temurin-25 AS api
+WORKDIR /api
+COPY pom.xml .
+COPY src src
+RUN --mount=type=cache,target=/root/.m2 mvn -B -q package -DskipTests
+RUN java -Djarmode=tools -jar target/*.jar extract --destination /app --application-filename tutorhub.jar
+
+FROM eclipse-temurin:25-jre
+WORKDIR /app
+COPY --from=api /app .
+COPY --from=web /web/dist web
+# For a small server: less memory, and starting takes about a fifth of the CPU time together with the cache below
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=50 -XX:+UseSerialGC -XX:TieredStopAtLevel=1"
+# Starts once with the in-memory database and stores the loaded classes
+RUN java -XX:AOTCacheOutput=tutorhub.aot -Dspring.context.exit=onRefresh -jar tutorhub.jar
+ENV SPRING_PROFILES_ACTIVE=prod APP_WEB_DIR=/app/web
+RUN useradd --system tutorhub
+USER tutorhub
+EXPOSE 8080
+CMD ["java", "-XX:AOTCache=tutorhub.aot", "-jar", "tutorhub.jar"]

@@ -6,6 +6,7 @@ project plan sheet, tab "API & Swagger".
 | Method | Path | Auth | Description |
 |---|---|---|---|
 | GET | `/api/health`, `/actuator/health` | Public | Liveness |
+| GET | `/actuator/health/readiness` | Public | 200 when start-up has finished; used by the hosting service |
 | POST | `/api/auth/register` | Public | Create OWNER + first organization, send verification email |
 | POST | `/api/auth/resend-verification` | Public | Always 202 |
 | POST | `/api/auth/verify-email` | Public | `{token}` |

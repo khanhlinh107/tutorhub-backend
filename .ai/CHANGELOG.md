@@ -1,6 +1,16 @@
 # Changelog
 
 ## Unreleased
+- Deployment (IOC 944): Docker image, Compose file with automatic HTTPS, Render blueprint, smoke test, CI and
+  [guide](../docs/deploy.md). Decision: the image contains the website, pinned to a frontend commit, so one address serves
+  both and cookies stay SameSite=Strict. The alternative, a separate static site, needs CORS and a second deployment.
+  Decision: the JVM runs with an AOT cache and only the C1 compiler, because the free server has 0.1 CPU. Starting then
+  took 8 s of CPU time instead of 41 s on the development computer.
+- Sample center for demos, created when `APP_DEMO_PASSWORD` is set.
+- Behind a proxy, rate limits now count per visitor. Before, all visitors shared one limit.
+- The `prod` profile can print emails (`APP_MAIL_MODE=log`) for a demo without a mail account; the default stays `smtp`,
+  which now refuses to start without `SMTP_HOST` and `APP_MAIL_FROM`.
+- `mvnw` is executable on Linux and macOS.
 - Attendance (FR08): one save per lesson for the whole class, corrections with a reason and a log, a monthly table with
   percentages, and make-up lessons for students absent with permission.
   Decision: a lesson and its make-up lesson count once in the percentage. Enrollment dates that would leave out an attended

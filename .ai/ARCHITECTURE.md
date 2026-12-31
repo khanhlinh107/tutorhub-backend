@@ -28,8 +28,8 @@
 - `InvitationAccepted` is handled in the accepting transaction; the student module uses it to connect the account.
 - Sessions: 7-day refresh token in an HttpOnly, SameSite=Strict cookie, rotated on every use; only hashes are stored.
 - Email: publish an `EmailMessage` event; it is sent in the background after commit. `app.mail.mode` is `log` or `smtp`.
-- Rate limits (`RateLimiter`) are in memory, per client IP: fine for one instance; behind a proxy the real client IP
-  must be forwarded.
+- Rate limits (`RateLimiter`) are in memory, per client IP: fine for one instance. The `prod` profile reads the client IP
+  and the scheme from the `X-Forwarded-*` headers, but only when the proxy has a private address.
 - Time: truncate to microseconds before storing an `Instant` that is compared with "now" (see `PlanService`).
 - Authorization design: [docs/design/permissions.md](../docs/design/permissions.md). Tenant isolation uses
   `org_id` from the JWT, `org_id`-scoped queries and composite foreign keys `(org_id, id)`.
@@ -39,4 +39,10 @@
 - Errors: `GlobalExceptionHandler` maps exceptions to `ApiError {status, code, message, path, timestamp, errors}`.
 - Persistence: JPA with `ddl-auto=validate`; schema owned by Flyway. Profiles: `dev` (H2, PostgreSQL mode),
   `postgres`, `prod` (Swagger disabled).
+- Deployment ([docs/deploy.md](../docs/deploy.md)): one image with the website and the API on one address, so there is no
+  CORS in production. `WebsiteConfig` serves `APP_WEB_DIR` and answers unknown addresses outside `/api` with the start page.
+  `FRONTEND_REF` in the `Dockerfile` pins the matching frontend commit: **raise it whenever the API and the website change
+  together**. The branch `staging` is what runs on the demo server; it only moves to commits that passed CI.
+- Health: `/actuator/health/readiness` is only 200 when start-up, including the sample center, has finished.
+- Sample data: `DemoData` fills a sample center through the services. Extend it with every feature that needs data to try.
 - Docs: springdoc-openapi, Swagger UI at `/swagger-ui.html`, `bearerAuth` security scheme.

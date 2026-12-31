@@ -1,0 +1,42 @@
+# yaml-language-server: $schema=https://render.com/schema/render.yaml.json
+# Render Blueprint: the app and its database on the free plan, with HTTPS. Step by step: docs/deploy.md
+services:
+  - type: web
+    name: tutorhub
+    runtime: docker
+    # Moves forward only when a finished sprint has passed CI
+    branch: staging
+    plan: free
+    region: singapore
+    healthCheckPath: /actuator/health/readiness
+    envVars:
+      - key: DB_HOST
+        fromDatabase: { name: tutorhub-db, property: host }
+      - key: DB_PORT
+        fromDatabase: { name: tutorhub-db, property: port }
+      - key: DB_NAME
+        fromDatabase: { name: tutorhub-db, property: database }
+      - key: DB_USERNAME
+        fromDatabase: { name: tutorhub-db, property: user }
+      - key: DB_PASSWORD
+        fromDatabase: { name: tutorhub-db, property: password }
+      - key: APP_JWT_SECRET
+        generateValue: true
+      # Render asks for these values once; they never appear in the repository
+      - key: APP_ADMIN_EMAIL
+        sync: false
+      - key: APP_ADMIN_PASSWORD
+        sync: false
+      - key: APP_DEMO_PASSWORD
+        sync: false
+      # A demo without a mail account: emails are printed in the log. See docs/deploy.md to send them.
+      - key: APP_MAIL_MODE
+        value: log
+
+databases:
+  - name: tutorhub-db
+    plan: free
+    region: singapore
+    postgresMajorVersion: "18"
+    # Only the app can connect
+    ipAllowList: []

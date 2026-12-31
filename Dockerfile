@@ -20,10 +20,12 @@ FROM eclipse-temurin:25-jre
 WORKDIR /app
 COPY --from=api /app .
 COPY --from=web /web/dist web
-# For a small server: less memory, and starting takes about a fifth of the CPU time together with the cache below
-ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=50 -XX:+UseSerialGC -XX:TieredStopAtLevel=1"
-# Starts once with the in-memory database and stores the loaded classes
-RUN java -XX:AOTCacheOutput=tutorhub.aot -Dspring.context.exit=onRefresh -jar tutorhub.jar
+# For a small server: less memory, and starting takes about a fifth of the CPU time together with the cache below.
+# The heap starts at 25 %, because Java exits when the cache does not fit into the 8 MB it would choose for 512 MB.
+ENV JAVA_TOOL_OPTIONS="-XX:InitialRAMPercentage=25 -XX:MaxRAMPercentage=50 -XX:+UseSerialGC -XX:TieredStopAtLevel=1"
+# Starts once with the in-memory database and stores the loaded classes, then checks that a 512 MB server can load them
+RUN java -XX:AOTCacheOutput=tutorhub.aot -Dspring.context.exit=onRefresh -jar tutorhub.jar \
+    && java -XX:MaxRAM=512m -XX:AOTCache=tutorhub.aot -cp tutorhub.jar -version
 ENV SPRING_PROFILES_ACTIVE=prod APP_WEB_DIR=/app/web
 RUN useradd --system tutorhub
 USER tutorhub

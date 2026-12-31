@@ -5,7 +5,8 @@
   [guide](../docs/deploy.md). Decision: the image contains the website, pinned to a frontend commit, so one address serves
   both and cookies stay SameSite=Strict. The alternative, a separate static site, needs CORS and a second deployment.
   Decision: the JVM runs with an AOT cache and only the C1 compiler, because the free server has 0.1 CPU. Starting then
-  took 8 s of CPU time instead of 41 s on the development computer.
+  took 8 s of CPU time instead of 41 s on the development computer. The heap starts at 25 % of the memory, because with
+  the default of 8 MB on a 512 MB server Java cannot load the cache and exits; building the image checks this.
 - Sample center for demos, created when `APP_DEMO_PASSWORD` is set.
 - Behind a proxy, rate limits now count per visitor. Before, all visitors shared one limit.
 - The `prod` profile can print emails (`APP_MAIL_MODE=log`) for a demo without a mail account; the default stays `smtp`,

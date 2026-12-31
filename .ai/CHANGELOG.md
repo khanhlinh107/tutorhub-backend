@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- Attendance (FR08): one save per lesson for the whole class, corrections with a reason and a log, a monthly table with
+  percentages, and make-up lessons for students absent with permission.
+  Decision: a lesson and its make-up lesson count once in the percentage. Enrollment dates that would leave out an attended
+  lesson are refused (409 `ATTENDED_OUTSIDE_PERIOD`), because that lesson would never be charged.
 - Timetable (FR07): weekly schedules, extra lessons, moving, cancelling, restoring and make-up lessons. A busy teacher, room
   or class is refused with the overlapping lessons and with free rooms and teachers.
   Decision: lessons are stored rows, created with the schedule (at most one year). Changing a schedule replaces only what has

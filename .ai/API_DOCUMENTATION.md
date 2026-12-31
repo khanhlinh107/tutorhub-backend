@@ -42,7 +42,9 @@ project plan sheet, tab "API & Swagger".
 | GET | `/api/sessions?from&to&classId`, `/api/sessions/{id}` | same | Lessons, at most 62 days. Dates and times are Vietnam local |
 | POST | `/api/classes/{id}/sessions` | same | Extra lesson `{date, startTime, endTime, teacherId?, roomId?}` |
 | PATCH | `/api/sessions/{id}` | same | `{slot}` moves, `{status: "CANCELLED", reason?}` cancels, `{status: "SCHEDULED"}` restores; 409 `SESSION_HELD` |
-| POST | `/api/sessions/{id}/makeup` | same | Make-up lesson; 409 `MAKEUP_EXISTS`, `MAKEUP_NOT_NEEDED` |
+| POST | `/api/sessions/{id}/makeup` | same | Make-up lesson of a cancelled lesson, or for students absent with permission; 409 `MAKEUP_EXISTS`, `MAKEUP_NOT_NEEDED` |
+| GET, PUT | `/api/sessions/{id}/attendance` | same | `{version, records[{enrollmentId, status, lateMinutes?, note?}], reason?}`. First save needs every student; 409 `ATTENDANCE_CHANGED` when `version` is old; 400 `REASON_REQUIRED` for changing an earlier day |
+| GET | `/api/classes/{id}/attendance?month=yyyy-MM` | same | Lessons and statuses of a month, percentage per student |
 | GET | `/api/students/import/template` | OWNER, Premium | Empty `.xlsx` with instructions |
 | POST | `/api/students/import?preview` | OWNER, Premium | Multipart `file`. 200 `{imported, students, newGuardians, errors[{row, column, code, detail}]}`; any error means nothing was imported |
 | GET | `/api/public/{orgSlug}/classes` | Public | Organization name, open classes and free places |

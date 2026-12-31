@@ -278,7 +278,8 @@ erDiagram
 ```
 
 - **Trạng thái:** `schedules` và `class_sessions` đã tạo trong migration `V5` (thêm cột `cancel_reason`).
-- `attendance`: `UNIQUE (session_id, enrollment_id)`, nên lưu lại nhiều lần không tạo dòng trùng.
+- `attendance`: tạo trong `V6`; `UNIQUE (session_id, enrollment_id)`, nên lưu lại nhiều lần không tạo dòng trùng. `class_sessions.attendance_version` tăng sau mỗi lần lưu để hai người không ghi đè nhau.
+- **Ai có tên trong buổi học:** học sinh ghi danh ở cả ngày gốc lẫn ngày học thực tế. Buổi bù chỉ gồm em còn phải học bù: cả lớp nếu buổi gốc bị hủy, hoặc các em vắng có phép nếu buổi gốc đã diễn ra.
 - `class_sessions`: `UNIQUE (schedule_id, original_date)`, nên sinh buổi nhiều lần không bị trùng.
 - Mỗi dòng `schedules` là một thứ trong tuần. Đổi lịch thì kết thúc dòng cũ và tạo dòng mới; chỉ các buổi chưa điểm danh được thay. Buổi đã dời, đã hủy (nghỉ lễ) hoặc có buổi bù vẫn giữ nguyên.
 - Đóng lớp sẽ hủy các buổi chưa diễn ra.

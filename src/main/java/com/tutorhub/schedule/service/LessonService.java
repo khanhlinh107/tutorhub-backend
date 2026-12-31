@@ -40,14 +40,16 @@ public class LessonService {
     private final ClassTeacherRepository classTeachers;
     private final ClassService classes;
     private final Timetable timetable;
+    private final Roster roster;
     private final AuditService audit;
 
     public LessonService(ClassSessionRepository sessions, ClassTeacherRepository classTeachers, ClassService classes,
-            Timetable timetable, AuditService audit) {
+            Timetable timetable, Roster roster, AuditService audit) {
         this.sessions = sessions;
         this.classTeachers = classTeachers;
         this.classes = classes;
         this.timetable = timetable;
+        this.roster = roster;
         this.audit = audit;
     }
 
@@ -160,10 +162,7 @@ public class LessonService {
         if (original.getMakeupOf() != null) {
             throw ApiException.conflict("MAKEUP_OF_MAKEUP", "Add the make-up lesson to the original lesson");
         }
-        if (original.getStatus() != SessionStatus.CANCELLED) {
-            throw ApiException.conflict("MAKEUP_NOT_NEEDED", "Only a cancelled lesson needs a make-up lesson");
-        }
-        requireNoMakeup(original);
+        requireMakeupNeeded(original);
         Booking booking = bookFree(user, original.getStudyClass(), slot, null);
         ClassSession created = sessions.save(ClassSession.makeup(original, booking.teacher(), booking.room(),
                 slot.date(), slot.startTime(), slot.endTime()));
@@ -171,11 +170,36 @@ public class LessonService {
         return describe(created);
     }
 
-    private void requireNoMakeup(ClassSession original) {
-        if (sessions.findByOrgIdAndMakeupOfIdInOrderByStartsAt(original.getOrgId(), List.of(original.getId())).stream()
-                .anyMatch(m -> m.getStatus() != SessionStatus.CANCELLED)) {
-            throw ApiException.conflict("MAKEUP_EXISTS", "This lesson already has a make-up lesson");
+    /**
+     * One make-up lesson at a time. After it was held, another one is possible while somebody still has to make up
+     * the original lesson.
+     */
+    private void requireMakeupNeeded(ClassSession original) {
+        List<ClassSession> makeups = makeups(original);
+        if (makeups.stream().anyMatch(m -> m.getStatus() == SessionStatus.SCHEDULED)) {
+            throw makeupExists();
         }
+        // A class without students may still plan the make-up lesson of a cancelled one
+        boolean first = original.getStatus() == SessionStatus.CANCELLED && makeups.isEmpty();
+        if (original.getStatus() == SessionStatus.SCHEDULED || !first && !roster.needsMakeup(original)) {
+            throw ApiException.conflict("MAKEUP_NOT_NEEDED",
+                    "Only a cancelled lesson, or students absent with permission, need a make-up lesson");
+        }
+    }
+
+    private void requireNoMakeup(ClassSession original) {
+        if (!makeups(original).isEmpty()) {
+            throw makeupExists();
+        }
+    }
+
+    private List<ClassSession> makeups(ClassSession original) {
+        return sessions.findByOrgIdAndMakeupOfIdInOrderByStartsAt(original.getOrgId(), List.of(original.getId()))
+                .stream().filter(m -> m.getStatus() != SessionStatus.CANCELLED).toList();
+    }
+
+    private static ApiException makeupExists() {
+        return ApiException.conflict("MAKEUP_EXISTS", "This lesson already has a make-up lesson");
     }
 
     private Booking bookFree(CurrentUser user, StudyClass studyClass, Slot slot, UUID ignored) {
@@ -196,7 +220,7 @@ public class LessonService {
         }
     }
 
-    private SessionResponse describe(ClassSession session) {
+    SessionResponse describe(ClassSession session) {
         return describe(session.getOrgId(), List.of(session)).getFirst();
     }
 

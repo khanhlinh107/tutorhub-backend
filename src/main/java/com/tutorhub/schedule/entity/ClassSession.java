@@ -66,6 +66,9 @@ public class ClassSession extends BaseEntity {
     @JoinColumn(name = "makeup_of_session_id", updatable = false)
     private ClassSession makeupOf;
 
+    @Column(name = "attendance_version", nullable = false)
+    private int attendanceVersion;
+
     protected ClassSession() {
     }
 
@@ -113,8 +116,10 @@ public class ClassSession extends BaseEntity {
         cancelReason = null;
     }
 
-    public void markHeld() {
+    /** Every save counts, so somebody who still has the previous version cannot overwrite it. */
+    public void attendanceSaved() {
         status = SessionStatus.HELD;
+        attendanceVersion++;
     }
 
     /** The day the lesson takes place, which differs from {@link #getOriginalDate()} after a move. */
@@ -168,6 +173,10 @@ public class ClassSession extends BaseEntity {
 
     public String getCancelReason() {
         return cancelReason;
+    }
+
+    public int getAttendanceVersion() {
+        return attendanceVersion;
     }
 
     public ClassSession getMakeupOf() {

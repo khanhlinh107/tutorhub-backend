@@ -64,6 +64,11 @@ public class Enrollment extends BaseEntity {
         activeMarker = null;
     }
 
+    /** Both dates are inclusive. */
+    public boolean covers(LocalDate day) {
+        return !day.isBefore(startDate) && (endDate == null || !day.isAfter(endDate));
+    }
+
     public StudyClass getStudyClass() {
         return studyClass;
     }

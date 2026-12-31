@@ -21,6 +21,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -41,14 +42,17 @@ public class EnrollmentService {
     private final StudentRepository students;
     private final ClassService classService;
     private final AuditService audit;
+    private final ApplicationEventPublisher events;
 
     public EnrollmentService(EnrollmentRepository enrollments, StudyClassRepository classes,
-            StudentRepository students, ClassService classService, AuditService audit) {
+            StudentRepository students, ClassService classService, AuditService audit,
+            ApplicationEventPublisher events) {
         this.enrollments = enrollments;
         this.classes = classes;
         this.students = students;
         this.classService = classService;
         this.audit = audit;
+        this.events = events;
     }
 
     /** Current and past students of a class, oldest first. */
@@ -105,6 +109,7 @@ public class EnrollmentService {
                     user.orgId(), classId, enrollment.getStudent().getId()));
             enrollment.setStartDate(request.startDate());
         }
+        events.publishEvent(new EnrollmentPeriodChanged(enrollment));
         audit.record(user, user.orgId(), withdraw ? "STUDENT_WITHDRAWN" : "ENROLLMENT_START_CHANGED", "enrollment",
                 id, before, snapshot(enrollment));
         return EnrollmentResponse.of(enrollment);

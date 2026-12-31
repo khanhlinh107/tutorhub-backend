@@ -40,6 +40,14 @@ public interface ClassSessionRepository extends JpaRepository<ClassSession, UUID
     List<ClassSession> findByOrgIdAndStudyClassIdAndStatusAndStartsAtAfter(UUID orgId, UUID classId,
             SessionStatus status, Instant after);
 
+    /** The last lesson of a class that was held before the given moment. */
+    Optional<ClassSession> findFirstByOrgIdAndStudyClassIdAndStatusAndStartsAtBeforeOrderByStartsAtDesc(UUID orgId,
+            UUID classId, SessionStatus status, Instant before);
+
+    @EntityGraph(attributePaths = "makeupOf")
+    List<ClassSession> findByOrgIdAndStudyClassIdAndStatusNotAndStartsAtGreaterThanEqualAndStartsAtLessThanOrderByStartsAt(
+            UUID orgId, UUID classId, SessionStatus status, Instant from, Instant to);
+
     /** Everything that occupies a teacher, a room or a class in the period; cancelled lessons occupy nothing. */
     @Query("""
             select s.id as id, s.studyClass.id as classId, s.studyClass.name as className,

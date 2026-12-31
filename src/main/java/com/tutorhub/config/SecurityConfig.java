@@ -67,7 +67,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/classes", "/api/classes/*", "/api/classes/*/enrollments")
                         .hasAnyRole("OWNER", "TEACHER")
                         .requestMatchers("/api/classes/*/schedules", "/api/classes/*/schedule-options",
-                                "/api/classes/*/sessions", "/api/schedules/**", "/api/sessions/**")
+                                "/api/classes/*/sessions", "/api/classes/*/attendance", "/api/schedules/**",
+                                "/api/sessions/**")
                         .hasAnyRole("OWNER", "TEACHER")
                         .requestMatchers("/api/students/**", "/api/guardians/**", "/api/classes/**").hasRole("OWNER")
                         .anyRequest().denyAll())

@@ -15,6 +15,10 @@
 - Lessons (`schedule`): a weekly schedule creates its lessons at once, so calendars, attendance and tuition only read
   `class_sessions`. `Timetable` picks and locks the teacher and room, then refuses overlaps. Lock order: class → teacher
   membership → room; `LessonService.lockVisible` locks the class before it loads the lesson.
+- Attendance: `Roster` is the only rule for who belongs in a lesson (attendance, make-up lessons, tuition). Every save raises
+  `class_sessions.attendance_version`, so an old sheet cannot overwrite a newer one. Corrections are audit events.
+- Cross-module reactions run in the same transaction through events: `InvitationAccepted`, `ClassClosed`,
+  `EnrollmentPeriodChanged`. A listener that throws refuses the change.
 - History: enrollments, guardian links and teacher assignments are ended (`active_marker = NULL`), never deleted.
 - Class dates use Vietnam time (`BusinessTime`), not the server's time zone.
 - Admissions (`registration`): `PublicRegistrationService` serves anonymous visitors and never reveals who is registered;

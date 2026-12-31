@@ -18,7 +18,7 @@
 - Attendance: `Roster` is the only rule for who belongs in a lesson (attendance, make-up lessons, tuition). Every save raises
   `class_sessions.attendance_version`, so an old sheet cannot overwrite a newer one. Corrections are audit events.
 - Cross-module reactions run in the same transaction through events: `InvitationAccepted`, `ClassClosed`,
-  `EnrollmentPeriodChanged`. A listener that throws refuses the change.
+  `EnrollmentPeriodChanged`, `LessonPlanChanged`. A listener that throws refuses the change.
 - History: enrollments, guardian links and teacher assignments are ended (`active_marker = NULL`), never deleted.
 - Class dates use Vietnam time (`BusinessTime`), not the server's time zone.
 - Admissions (`registration`): `PublicRegistrationService` serves anonymous visitors and never reveals who is registered;
@@ -35,7 +35,10 @@
   `org_id` from the JWT, `org_id`-scoped queries and composite foreign keys `(org_id, id)`.
 - Subscription plans (teachers, rooms, Excel import, class and student limits are enforced; the rest comes with its features): [docs/design/plans.md](../docs/design/plans.md). Plan checks run on the backend after
   the role check; the plan is read from the database, never from the JWT.
-- Tuition rules (not implemented yet): [docs/design/tuition.md](../docs/design/tuition.md).
+- Tuition (`tuition`), rules in [docs/design/tuition.md](../docs/design/tuition.md): `Tuition` is the formula without a
+  database, `ClassMonth` decides which lessons are charged, and `Billing` puts both together with prices and corrections of
+  earlier months. The preview and the batch both use `Billing`, so what the owner checked is what gets issued.
+  Lock order: organization (invoice numbers) → classes by id → invoice row.
 - Errors: `GlobalExceptionHandler` maps exceptions to `ApiError {status, code, message, path, timestamp, errors}`.
 - Persistence: JPA with `ddl-auto=validate`; schema owned by Flyway. Profiles: `dev` (H2, PostgreSQL mode),
   `postgres`, `prod` (Swagger disabled).

@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,15 +43,17 @@ public class LessonService {
     private final Timetable timetable;
     private final Roster roster;
     private final AuditService audit;
+    private final ApplicationEventPublisher events;
 
     public LessonService(ClassSessionRepository sessions, ClassTeacherRepository classTeachers, ClassService classes,
-            Timetable timetable, Roster roster, AuditService audit) {
+            Timetable timetable, Roster roster, AuditService audit, ApplicationEventPublisher events) {
         this.sessions = sessions;
         this.classTeachers = classTeachers;
         this.classes = classes;
         this.timetable = timetable;
         this.roster = roster;
         this.audit = audit;
+        this.events = events;
     }
 
     /** Both dates are inclusive. A teacher gets the lessons of every class they are assigned to. */
@@ -103,6 +106,7 @@ public class LessonService {
         StudyClass studyClass = classes.lockVisible(user, classId);
         ScheduleService.requireOpen(studyClass);
         Booking booking = bookFree(user, studyClass, slot, null);
+        events.publishEvent(new LessonPlanChanged(studyClass, List.of(slot.date())));
         ClassSession created = sessions.save(ClassSession.extra(studyClass, booking.teacher(), booking.room(),
                 slot.date(), slot.startTime(), slot.endTime()));
         audit.record(user, user.orgId(), "SESSION_ADDED", "class_session", created.getId(), null, snapshot(created));

@@ -14,6 +14,10 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, UUID> {
     @EntityGraph(attributePaths = "student")
     List<Enrollment> findByOrgIdAndStudyClassIdOrderByStartDateAscCreatedAtAsc(UUID orgId, UUID classId);
 
+    /** Every period of every student in these classes, past and current. */
+    @EntityGraph(attributePaths = "student")
+    List<Enrollment> findByOrgIdAndStudyClassIdIn(UUID orgId, Collection<UUID> classIds);
+
     @EntityGraph(attributePaths = "studyClass")
     List<Enrollment> findByOrgIdAndStudentIdOrderByStartDateDescCreatedAtDesc(UUID orgId, UUID studentId);
 

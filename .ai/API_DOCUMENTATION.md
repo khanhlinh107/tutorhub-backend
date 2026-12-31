@@ -36,7 +36,7 @@ project plan sheet, tab "API & Swagger".
 | POST, PATCH | `/api/classes`, `/api/classes/{id}` | OWNER | `{details, status?}`; PATCH also takes `admissions {open, info}`, 409 `CLASS_NOT_ACTIVE` |
 | POST, DELETE | `/api/classes/{id}/teachers`, `.../teachers/{teacherId}` | OWNER, Business center | Assign / unassign |
 | POST | `/api/classes/{id}/enrollments` | OWNER | `{studentId, startDate?}`; 409 `CLASS_FULL`, `ALREADY_ENROLLED` |
-| PATCH | `/api/classes/{id}/enrollments/{enrollmentId}` | OWNER | `{startDate}` or `{status: "WITHDRAWN", endDate?}` |
+| PATCH | `/api/classes/{id}/enrollments/{enrollmentId}` | OWNER | `{startDate}`, `{status: "WITHDRAWN", endDate?}` or `{discount: {type: NONE \| PERCENT \| AMOUNT, value?}}`. Teachers get `discount: null` |
 | GET, POST | `/api/classes/{id}/schedules` | OWNER, assigned TEACHER | List running schedules; create `{daysOfWeek[], startTime, endTime, from, to, teacherId?, roomId?}` and all its lessons |
 | GET | `/api/classes/{id}/schedule-options` | same | Teachers and rooms a lesson may use |
 | PATCH | `/api/schedules/{id}` | same | `{from, change?: {dayOfWeek, startTime, endTime, teacherId?, roomId?}}`; without `change` the schedule stops. Returns `{created, removed, kept}` |
@@ -46,9 +46,18 @@ project plan sheet, tab "API & Swagger".
 | POST | `/api/sessions/{id}/makeup` | same | Make-up lesson of a cancelled lesson, or for students absent with permission; 409 `MAKEUP_EXISTS`, `MAKEUP_NOT_NEEDED` |
 | GET, PUT | `/api/sessions/{id}/attendance` | same | `{version, records[{enrollmentId, status, lateMinutes?, note?}], reason?}`. First save needs every student; 409 `ATTENDANCE_CHANGED` when `version` is old; 400 `REASON_REQUIRED` for changing an earlier day |
 | GET | `/api/classes/{id}/attendance?month=yyyy-MM` | same | Lessons and statuses of a month, percentage per student |
+| GET | `/api/fee-policies` | OWNER | This month's price of every class that has one |
+| GET, PATCH | `/api/classes/{id}/fee-policy` | OWNER | `{from: yyyy-MM, feeType: MONTHLY \| PER_SESSION, unitPrice, excusedAbsenceRule: DEDUCT \| CHARGE}`; 409 `PERIOD_ALREADY_ISSUED` |
+| GET | `/api/invoices/preview?month=yyyy-MM` | OWNER | What would be issued per class, with a state: READY, NO_FEE, ATTENDANCE_MISSING, NOTHING_TO_ISSUE; 409 `PERIOD_NOT_FINISHED` |
+| GET | `/api/invoices/preview/{classId}?month` | OWNER | The same for one class, per student with the lessons behind each amount |
+| POST | `/api/invoices/batch` | OWNER | `{month, classIds[], dueDate, publish, expectedTotal}`; `publish: false` saves drafts. Repeating it creates nothing twice. 409 `BATCH_NOT_READY` (with the classes in `details`), `INVOICES_CHANGED` when the total is no longer `expectedTotal` |
+| GET | `/api/invoices?month&classId&state&q&page&size` | OWNER | Totals, counts per state and a page of invoices. Without `month`: everything that is still owed |
+| GET | `/api/invoices/{id}` | OWNER | The whole calculation, corrections in both directions, what is paid and owed |
+| PATCH | `/api/invoices/{id}` | OWNER | `{dueDate}` or `{status: "CANCELLED", reason}`; 409 `INVOICE_NOT_ISSUED`, `INVOICE_HAS_PAYMENTS`, `INVOICE_ADJUSTED_LATER` |
+| GET | `/api/students/{id}/invoices` | OWNER | All invoices of a student, newest first |
 | GET | `/api/students/import/template` | OWNER, Premium | Empty `.xlsx` with instructions |
 | POST | `/api/students/import?preview` | OWNER, Premium | Multipart `file`. 200 `{imported, students, newGuardians, errors[{row, column, code, detail}]}`; any error means nothing was imported |
-| GET | `/api/public/{orgSlug}/classes` | Public | Organization name, open classes and free places |
+| GET | `/api/public/{orgSlug}/classes` | Public | Organization name, open classes with free places and this month's price |
 | POST | `/api/public/{orgSlug}/registrations` | Public, rate limited | Always 202 for an open class, also for repeated requests; 409 `ADMISSIONS_CLOSED` |
 | POST | `/api/public/{orgSlug}/registrations/verify` | Public | `{token}` from the email; may be repeated |
 | GET | `/api/registrations?status&page&size` | OWNER | Requests with free places and students of the same name |
@@ -58,5 +67,7 @@ project plan sheet, tab "API & Swagger".
 
 A busy teacher, room or class answers 409 `SCHEDULE_CONFLICT` with `details: {conflicts[{kind, name, className, dayOfWeek,
 startTime, endTime, firstDate, count}], freeRooms[], freeTeachers[]}`; `className` is null when the caller may not see it.
+
+Adding or removing lessons in a month with issued invoices answers 409 `PERIOD_ALREADY_ISSUED`. Amounts are whole VND.
 
 Errors use `ApiError`; clients should translate `code`, not `message`. Objects of another organization answer 404.

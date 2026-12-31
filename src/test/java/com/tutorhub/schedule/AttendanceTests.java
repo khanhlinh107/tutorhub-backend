@@ -3,22 +3,18 @@ package com.tutorhub.schedule;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.tutorhub.common.time.BusinessTime;
-import com.tutorhub.support.ApiTestSupport;
+import com.tutorhub.support.LessonTestSupport;
 import java.time.LocalDate;
 import java.time.YearMonth;
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.stream.IntStream;
 import java.util.stream.StreamSupport;
 import org.junit.jupiter.api.Test;
-import org.springframework.http.HttpMethod;
 import tools.jackson.databind.JsonNode;
 
 /** FR08: attendance of whole lessons, corrections with a log, make-up lessons and the monthly table. */
-public class AttendanceTests extends ApiTestSupport {
+public class AttendanceTests extends LessonTestSupport {
 
     private static final LocalDate TODAY = BusinessTime.today();
     private static final LocalDate LAST_WEEK = TODAY.minusDays(7);
@@ -298,55 +294,12 @@ public class AttendanceTests extends ApiTestSupport {
                 teacher.membershipId())).isEqualTo(1);
     }
 
-    private UUID enrollFrom(Account owner, UUID classId, String name, LocalDate start) {
-        return uuid(expect(201, post("/api/classes/" + classId + "/enrollments", owner.token(),
-                Map.of("studentId", createStudent(owner, name), "startDate", start))).body().path("id"));
-    }
-
-    private UUID addLesson(Account owner, UUID classId, LocalDate date) {
-        return addLesson(owner, classId, date, "18:00", "19:30");
-    }
-
-    private UUID addLesson(Account owner, UUID classId, LocalDate date, String start, String end) {
-        return uuid(expect(201, post("/api/classes/" + classId + "/sessions", owner.token(),
-                Map.of("date", date, "startTime", start, "endTime", end))).body().path("id"));
-    }
-
-    private Result makeup(Account owner, UUID lesson, LocalDate date) {
-        return post("/api/sessions/" + lesson + "/makeup", owner.token(),
-                Map.of("date", date, "startTime", "14:00", "endTime", "15:30"));
-    }
-
-    private JsonNode sheet(Account user, UUID lesson) {
-        return expect(200, get("/api/sessions/" + lesson + "/attendance", user.token())).body();
-    }
-
     private JsonNode month(Account user, UUID classId, YearMonth month) {
         return expect(200, get("/api/classes/" + classId + "/attendance?month=" + month, user.token())).body();
     }
 
-    private Result save(Account user, UUID lesson, int version, List<Map<String, Object>> records, String reason) {
-        Map<String, Object> body = new HashMap<>(Map.of("version", version, "records", records));
-        body.put("reason", reason);
-        return call(HttpMethod.PUT, "/api/sessions/" + lesson + "/attendance", user.token(), body);
-    }
-
     private int rows(UUID lesson) {
         return jdbc.queryForObject("SELECT COUNT(*) FROM attendance WHERE session_id = ?", Integer.class, lesson);
-    }
-
-    private static List<Map<String, Object>> everyone(JsonNode sheet, String status) {
-        return new ArrayList<>(IntStream.range(0, sheet.path("students").size())
-                .mapToObj(i -> item(sheet, i, status, null, null)).toList());
-    }
-
-    private static Map<String, Object> item(JsonNode sheet, int index, String status, Integer minutes, String note) {
-        Map<String, Object> record = new HashMap<>();
-        record.put("enrollmentId", sheet.at("/students/" + index + "/enrollmentId").asString());
-        record.put("status", status);
-        record.put("lateMinutes", minutes);
-        record.put("note", note);
-        return record;
     }
 
     private static List<String> names(JsonNode sheet) {

@@ -1,6 +1,13 @@
 # Changelog
 
 ## Unreleased
+- Tuition (FR09, FR10): prices per class from a month on, discounts per student, monthly invoices for many classes at once
+  with a preview, drafts, corrections of earlier months, cancelling, and debts. The five examples of the design are tests.
+  Decision: an invoice stores its own copy of the price, the discount and the lessons instead of pointing at a price version
+  and item rows as first planned, so no later change can reach an issued invoice. Corrections have their own table.
+  Decision: after the invoices of a month are issued, its lessons can no longer be added or removed, because their number
+  decides the price of each one. Attendance can still change; the difference goes into the next invoice.
+- The admissions page shows the price of a class.
 - Deployment (IOC 944): Docker image, Compose file with automatic HTTPS, Render blueprint, smoke test, CI and
   [guide](../docs/deploy.md). Decision: the image contains the website, pinned to a frontend commit, so one address serves
   both and cookies stay SameSite=Strict. The alternative, a separate static site, needs CORS and a second deployment.

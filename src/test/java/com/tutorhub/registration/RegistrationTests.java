@@ -2,9 +2,11 @@ package com.tutorhub.registration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.tutorhub.common.time.BusinessTime;
 import com.tutorhub.support.ApiTestSupport;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.List;
@@ -22,6 +24,12 @@ public class RegistrationTests extends ApiTestSupport {
         Account owner = owner("Lớp tuyển sinh");
         UUID classId = openClass(owner, "Toán 9A", 10);
         String email = newEmail("ph");
+
+        assertThat(page(owner).at("/classes/0/fee").isNull()).isTrue();
+        expect(200, patch("/api/classes/" + classId + "/fee-policy", owner.token(), Map.of(
+                "from", YearMonth.now(BusinessTime.ZONE).toString(), "feeType", "MONTHLY", "unitPrice", 800_000,
+                "excusedAbsenceRule", "DEDUCT")));
+        assertThat(page(owner).at("/classes/0/fee/unitPrice").asInt()).isEqualTo(800_000);
 
         expect(202, submit(owner, classId, "Nguyễn Minh An", email));
         assertThat(pending(owner)).isEmpty();

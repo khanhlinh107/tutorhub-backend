@@ -48,6 +48,22 @@ public interface ClassSessionRepository extends JpaRepository<ClassSession, UUID
     List<ClassSession> findByOrgIdAndStudyClassIdAndStatusNotAndStartsAtGreaterThanEqualAndStartsAtLessThanOrderByStartsAt(
             UUID orgId, UUID classId, SessionStatus status, Instant from, Instant to);
 
+    /** Lessons planned for these days without make-up lessons, whatever happened to them. Tuition counts them. */
+    @Query("""
+            select s from ClassSession s
+            where s.orgId = :orgId and s.studyClass.id in :classIds and s.makeupOf is null
+              and s.originalDate >= :from and s.originalDate <= :to
+            order by s.originalDate, s.startsAt""")
+    List<ClassSession> findPlanned(UUID orgId, Collection<UUID> classIds, LocalDate from, LocalDate to);
+
+    /** Lessons that ended without attendance, for an original day before {@code day}. */
+    @Query("""
+            select s from ClassSession s left join fetch s.makeupOf o
+            where s.orgId = :orgId and s.studyClass.id in :classIds
+              and s.status = com.tutorhub.schedule.entity.SessionStatus.SCHEDULED and s.endsAt < :now
+              and coalesce(o.originalDate, s.originalDate) < :day""")
+    List<ClassSession> findUnmarkedBefore(UUID orgId, Collection<UUID> classIds, LocalDate day, Instant now);
+
     /** Everything that occupies a teacher, a room or a class in the period; cancelled lessons occupy nothing. */
     @Query("""
             select s.id as id, s.studyClass.id as classId, s.studyClass.name as className,

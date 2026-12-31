@@ -2,6 +2,8 @@ package com.tutorhub.studyclass.dto;
 
 import com.tutorhub.studyclass.entity.ClassStatus;
 import com.tutorhub.studyclass.entity.ClassTeacher;
+import com.tutorhub.studyclass.entity.Discount;
+import com.tutorhub.studyclass.entity.DiscountType;
 import com.tutorhub.studyclass.entity.Enrollment;
 import com.tutorhub.studyclass.entity.EnrollmentStatus;
 import com.tutorhub.studyclass.entity.StudyClass;
@@ -11,6 +13,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -60,13 +63,18 @@ public final class ClassDtos {
     public record AssignTeacherRequest(@NotNull UUID teacherId) {
     }
 
-    /** Both dates are inclusive. {@code endDate} before {@code startDate} means the student never started. */
+    /**
+     * Both dates are inclusive. {@code endDate} before {@code startDate} means the student never started.
+     *
+     * @param discount null for callers who may not see tuition
+     */
     public record EnrollmentResponse(UUID id, UUID studentId, String studentCode, String studentName,
-            LocalDate startDate, LocalDate endDate, EnrollmentStatus status) {
+            LocalDate startDate, LocalDate endDate, EnrollmentStatus status, Discount discount) {
 
-        public static EnrollmentResponse of(Enrollment e) {
+        public static EnrollmentResponse of(Enrollment e, boolean withDiscount) {
             return new EnrollmentResponse(e.getId(), e.getStudent().getId(), e.getStudent().getCode(),
-                    e.getStudent().getFullName(), e.getStartDate(), e.getEndDate(), e.getStatus());
+                    e.getStudent().getFullName(), e.getStartDate(), e.getEndDate(), e.getStatus(),
+                    withDiscount ? e.getDiscount() : null);
         }
     }
 
@@ -75,9 +83,15 @@ public final class ClassDtos {
     }
 
     /**
-     * Either corrects {@code startDate} of a current enrollment, or withdraws the student with status
-     * WITHDRAWN and an optional last day (today when missing).
+     * One change at a time: corrects {@code startDate} of a current enrollment, withdraws the student with status
+     * WITHDRAWN and an optional last day (today when missing), or sets the discount, which also works after the
+     * student has left, because the last month is invoiced later.
      */
-    public record UpdateEnrollmentRequest(LocalDate startDate, EnrollmentStatus status, LocalDate endDate) {
+    public record UpdateEnrollmentRequest(LocalDate startDate, EnrollmentStatus status, LocalDate endDate,
+            @Valid DiscountRequest discount) {
+    }
+
+    /** PERCENT takes a whole number from 1 to 100, AMOUNT whole thousands of VND, NONE no value. */
+    public record DiscountRequest(@NotNull DiscountType type, BigDecimal value) {
     }
 }

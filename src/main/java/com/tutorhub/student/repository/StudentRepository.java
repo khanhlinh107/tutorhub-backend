@@ -19,6 +19,8 @@ public interface StudentRepository extends JpaRepository<Student, UUID>, JpaSpec
 
     Optional<Student> findByOrgIdAndCode(UUID orgId, String code);
 
+    boolean existsByIdAndOrgId(UUID id, UUID orgId);
+
     boolean existsByIdAndOrgIdAndStatus(UUID id, UUID orgId, ProfileStatus status);
 
     long countByOrgId(UUID orgId);

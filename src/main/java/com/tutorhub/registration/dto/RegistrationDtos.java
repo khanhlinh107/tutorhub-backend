@@ -4,6 +4,7 @@ import com.tutorhub.registration.entity.RegistrationRequest;
 import com.tutorhub.registration.entity.RegistrationStatus;
 import com.tutorhub.student.entity.ProfileStatus;
 import com.tutorhub.student.entity.Relationship;
+import com.tutorhub.tuition.dto.FeeDtos.CurrentFee;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -24,7 +25,8 @@ public final class RegistrationDtos {
     public record AdmissionsPage(String organizationName, List<OpenClass> classes) {
     }
 
-    public record OpenClass(UUID id, String name, String subject, String info, long freePlaces) {
+    /** {@code fee} is this month's price, or null when none was set. */
+    public record OpenClass(UUID id, String name, String subject, String info, long freePlaces, CurrentFee fee) {
     }
 
     public record SubmitRegistration(@NotNull UUID classId,

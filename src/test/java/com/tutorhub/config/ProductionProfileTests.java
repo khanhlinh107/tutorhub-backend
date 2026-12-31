@@ -120,6 +120,9 @@ class ProductionProfileTests {
             assertThat(month.path("lessons")).isNotEmpty()
                     .allSatisfy(lesson -> assertThat(lesson.path("status").asString()).isIn("HELD", "CANCELLED"));
         }
+        JsonNode invoices = json(get("/api/invoices?month=" + YearMonth.now(BusinessTime.ZONE).minusMonths(1))
+                .header("Authorization", owner));
+        assertThat(invoices.at("/summary/issued").asInt()).isEqualTo(38); // one per student and class
         assertThat(json(get("/api/classes").header("Authorization", login(DemoData.TEACHER)))).hasSize(1);
         assertThat(json(get("/api/students").header("Authorization", login(DemoData.PARENT))).path("items")).hasSize(2);
         assertThat(json(get("/api/students").header("Authorization", login(DemoData.STUDENT))).path("items")).hasSize(1);

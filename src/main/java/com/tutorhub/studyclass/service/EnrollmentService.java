@@ -5,22 +5,29 @@ import com.tutorhub.common.exception.ApiException;
 import com.tutorhub.common.exception.NotFoundException;
 import com.tutorhub.common.security.CurrentUser;
 import com.tutorhub.common.time.BusinessTime;
+import com.tutorhub.common.validation.VndThousands;
+import com.tutorhub.organization.entity.Role;
 import com.tutorhub.student.entity.ProfileStatus;
 import com.tutorhub.student.entity.Student;
 import com.tutorhub.student.repository.StudentRepository;
+import com.tutorhub.studyclass.dto.ClassDtos.DiscountRequest;
 import com.tutorhub.studyclass.dto.ClassDtos.EnrollRequest;
 import com.tutorhub.studyclass.dto.ClassDtos.EnrollmentResponse;
 import com.tutorhub.studyclass.dto.ClassDtos.UpdateEnrollmentRequest;
 import com.tutorhub.studyclass.entity.ClassStatus;
+import com.tutorhub.studyclass.entity.Discount;
 import com.tutorhub.studyclass.entity.Enrollment;
 import com.tutorhub.studyclass.entity.EnrollmentStatus;
 import com.tutorhub.studyclass.entity.StudyClass;
 import com.tutorhub.studyclass.repository.EnrollmentRepository;
 import com.tutorhub.studyclass.repository.StudyClassRepository;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,6 +43,7 @@ public class EnrollmentService {
     /** Catches mistyped years while still allowing classes that started long ago to be entered. */
     private static final int MAX_YEARS_BACK = 10;
     private static final int MAX_YEARS_AHEAD = 1;
+    private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
 
     private final EnrollmentRepository enrollments;
     private final StudyClassRepository classes;
@@ -59,7 +67,7 @@ public class EnrollmentService {
     public List<EnrollmentResponse> list(CurrentUser user, UUID classId) {
         classService.requireVisible(user, classId);
         return enrollments.findByOrgIdAndStudyClassIdOrderByStartDateAscCreatedAtAsc(user.orgId(), classId).stream()
-                .map(EnrollmentResponse::of).toList();
+                .map(e -> EnrollmentResponse.of(e, user.role() == Role.OWNER)).toList();
     }
 
     @Transactional
@@ -86,7 +94,7 @@ public class EnrollmentService {
         }
         Enrollment created = enrollments.save(new Enrollment(studyClass, student, startDate));
         audit.record(user, user.orgId(), "STUDENT_ENROLLED", "enrollment", created.getId(), null, snapshot(created));
-        return EnrollmentResponse.of(created);
+        return EnrollmentResponse.of(created, true);
     }
 
     @Transactional
@@ -95,8 +103,13 @@ public class EnrollmentService {
         Enrollment enrollment = enrollments.findByIdAndOrgIdAndStudyClassId(id, user.orgId(), classId)
                 .orElseThrow(() -> new NotFoundException("Enrollment not found"));
         boolean withdraw = request.status() == EnrollmentStatus.WITHDRAWN;
-        if (withdraw == (request.startDate() != null) || !withdraw && request.endDate() != null) {
-            throw ApiException.badRequest("INVALID_ENROLLMENT_CHANGE", "Send either startDate or status WITHDRAWN");
+        if (Stream.of(request.startDate(), request.status(), request.discount()).filter(Objects::nonNull).count() != 1
+                || !withdraw && (request.status() != null || request.endDate() != null)) {
+            throw ApiException.badRequest("INVALID_ENROLLMENT_CHANGE",
+                    "Send either startDate, status WITHDRAWN or discount");
+        }
+        if (request.discount() != null) {
+            return setDiscount(user, enrollment, request.discount());
         }
         if (enrollment.getStatus() != EnrollmentStatus.ACTIVE) {
             throw ApiException.conflict("ALREADY_WITHDRAWN", "The student has already left; enroll again instead");
@@ -112,7 +125,28 @@ public class EnrollmentService {
         events.publishEvent(new EnrollmentPeriodChanged(enrollment));
         audit.record(user, user.orgId(), withdraw ? "STUDENT_WITHDRAWN" : "ENROLLMENT_START_CHANGED", "enrollment",
                 id, before, snapshot(enrollment));
-        return EnrollmentResponse.of(enrollment);
+        return EnrollmentResponse.of(enrollment, true);
+    }
+
+    private EnrollmentResponse setDiscount(CurrentUser user, Enrollment enrollment, DiscountRequest request) {
+        BigDecimal value = request.value();
+        boolean valid = switch (request.type()) {
+            case NONE -> value == null;
+            case PERCENT -> value != null && value.stripTrailingZeros().scale() <= 0 && value.signum() > 0
+                    && value.compareTo(HUNDRED) <= 0;
+            case AMOUNT -> value != null && VndThousands.Validator.isValid(value);
+        };
+        if (!valid) {
+            throw ApiException.badRequest("INVALID_DISCOUNT",
+                    "The discount must be 1 to 100 percent or a whole number of thousands");
+        }
+        Map<String, ?> before = snapshot(enrollment);
+        enrollment.setDiscount(value == null ? Discount.NONE : new Discount(request.type(), value.setScale(0)));
+        Map<String, ?> after = snapshot(enrollment);
+        if (!before.equals(after)) {
+            audit.record(user, user.orgId(), "DISCOUNT_CHANGED", "enrollment", enrollment.getId(), before, after);
+        }
+        return EnrollmentResponse.of(enrollment, true);
     }
 
     private static LocalDate lastDay(Enrollment enrollment, LocalDate requested) {
@@ -150,6 +184,6 @@ public class EnrollmentService {
     private static Map<String, ?> snapshot(Enrollment e) {
         return Map.of("classId", e.getStudyClass().getId(), "studentId", e.getStudent().getId(),
                 "startDate", e.getStartDate().toString(), "endDate", String.valueOf(e.getEndDate()),
-                "status", e.getStatus());
+                "status", e.getStatus(), "discount", e.getDiscount().type() + " " + e.getDiscount().value());
     }
 }

@@ -290,11 +290,11 @@ erDiagram
 
 ```mermaid
 erDiagram
-    classes ||--o{ fee_policies : "các phiên bản"
+    classes ||--o{ fee_policies : "giá theo từng giai đoạn"
     enrollments ||--o{ invoices : "theo kỳ"
-    fee_policies ||--o{ invoices : "áp dụng"
-    invoices ||--|{ invoice_items : "gồm"
-    invoices |o--o{ payments : "được trả bởi"
+    invoices ||--o{ invoice_adjustments : "cộng hoặc trừ"
+    invoices ||--o{ invoice_adjustments : "được điều chỉnh ở kỳ sau"
+    invoices ||--o{ payments : "được trả bởi"
     payment_events |o--o| payments : "tạo"
     organizations ||--o{ payment_events : "nhận"
     organizations ||--o{ integrations : "cấu hình"
@@ -305,46 +305,55 @@ erDiagram
         uuid id PK
         uuid org_id FK
         uuid class_id FK
-        int version
         string fee_type "MONTHLY, PER_SESSION"
         decimal unit_price
         string excused_absence_rule "DEDUCT, CHARGE"
-        date effective_from "ngày đầu kỳ"
+        date effective_from "ngày đầu tháng"
     }
     invoices {
         uuid id PK
         uuid org_id FK
         uuid enrollment_id FK
-        uuid fee_policy_id FK
         string code "mã phiếu, dùng cho VietQR"
         date period_start "ngày đầu tháng"
         date due_date
+        string fee_type "bản sao của giá"
+        decimal unit_price
+        string excused_absence_rule
+        int lesson_count "N"
+        int charged_count "B"
+        json lessons "từng buổi: ngày, điểm danh, học bù, có tính tiền"
+        string discount_type "bản sao của mức giảm"
+        decimal discount_value
+        decimal tuition_amount
+        decimal discount_amount
         decimal total_amount
-        json calculation_snapshot "giá, số buổi, giảm giá"
         string status "DRAFT, ISSUED, CANCELLED"
         boolean live_marker "TRUE hoặc NULL"
         timestamp issued_at
+        timestamp cancelled_at
+        string cancel_reason
     }
-    invoice_items {
+    invoice_adjustments {
         uuid id PK
         uuid org_id FK
-        uuid invoice_id FK
-        string type "TUITION, DISCOUNT, ADJUSTMENT"
-        string description
-        decimal amount "âm nếu là khoản giảm"
+        uuid invoice_id FK "phiếu mang khoản điều chỉnh"
         uuid adjusts_invoice_id FK "phiếu cũ được điều chỉnh"
+        decimal amount "âm nếu là khoản trừ"
     }
     payments {
         uuid id PK
         uuid org_id FK
-        uuid invoice_id FK "NULL khi chưa khớp phiếu"
-        uuid payment_event_id FK "NULL nếu ghi tay"
-        string method "CASH, TRANSFER, GATEWAY"
+        uuid invoice_id FK
+        string receipt_no "số biên lai"
+        string method "CASH, TRANSFER"
         decimal amount
-        string status "PENDING, CONFIRMED, REJECTED"
-        string receipt_no
-        uuid confirmed_by FK "users"
-        timestamp confirmed_at
+        date paid_on
+        string note
+        string status "CONFIRMED, CANCELLED"
+        uuid recorded_by FK "users"
+        timestamp cancelled_at
+        string cancel_reason
     }
     payment_events {
         uuid id PK
@@ -384,11 +393,15 @@ erDiagram
     }
 ```
 
-- `fee_policies`: `UNIQUE (class_id, version)` và `UNIQUE (class_id, effective_from)`. Đổi giá là thêm phiên bản mới, không sửa phiên bản cũ.
+- `fee_policies`: `UNIQUE (class_id, effective_from)`. Giá áp dụng từ `effective_from` cho đến giá kế tiếp. Chỉ thêm hoặc sửa được giá của những tháng chưa có phiếu phát hành.
+- `enrollments` có thêm `discount_type` (NONE, PERCENT, AMOUNT) và `discount_value`, áp dụng cho mọi phiếu lập từ đó về sau.
 - `invoices`: `UNIQUE (enrollment_id, period_start, live_marker)`. Phiếu hủy có `live_marker` NULL nên có thể lập lại. `UNIQUE (org_id, code)`.
-- Phiếu đã phát hành không được sửa số tiền hay các dòng chi tiết.
+- Phiếu chép lại giá, mức giảm và từng buổi học đã dùng để tính, không trỏ tới `fee_policies`. Nhờ vậy không thay đổi nào về sau chạm được tới phiếu cũ.
+- Phiếu đã phát hành chỉ đổi được hạn đóng hoặc bị hủy kèm lý do.
+- `invoice_adjustments`: `UNIQUE (invoice_id, adjusts_invoice_id)`, số tiền khác 0.
 - **Còn nợ = `total_amount` − tổng `payments` có trạng thái CONFIRMED.** Không lưu số nợ thành cột. "Đóng một phần", "đã đóng", "quá hạn" cũng được suy ra khi đọc.
-- `payment_events`: `UNIQUE (org_id, provider, provider_event_id)`, nên webhook gửi lặp chỉ ghi một lần. `payments`: `UNIQUE (payment_event_id)` và `UNIQUE (org_id, receipt_no)`.
+- `payment_events`: `UNIQUE (org_id, provider, provider_event_id)`, nên webhook gửi lặp chỉ ghi một lần. Giao dịch chưa khớp phiếu nằm ở bảng này; dòng `payments` chỉ có khi tiền đã thuộc về một phiếu.
+- `payments`: `UNIQUE (org_id, receipt_no)`. Khoản ghi sai được hủy kèm lý do, không bị xóa.
 - `reminder_logs`: `UNIQUE (org_id, dedupe_key)`; khóa gồm phiếu, người nhận, mốc nhắc và kênh.
 
 ## 7. Học tập và thông báo (FR14–FR20)
@@ -501,8 +514,8 @@ Mỗi bảng nghiệp vụ có index bắt đầu bằng `org_id`. Các truy v�
 | `memberships` | `(user_id, status)` | Danh sách đơn vị khi đăng nhập |
 | `enrollments` | `(org_id, class_id, status)`, `(org_id, student_id)` | Danh sách lớp, kiểm tra quyền phụ huynh và học sinh |
 | `class_sessions` | `(org_id, starts_at)`, `(org_id, teacher_membership_id, starts_at)`, `(org_id, room_id, starts_at)` | Lịch tuần, kiểm tra trùng |
-| `invoices` | `(org_id, status, due_date)` | Công nợ, nhắc phí |
-| `payments` | `(org_id, invoice_id, status)`, `(org_id, confirmed_at)` | Số còn nợ, doanh thu thực thu |
+| `invoices` | `(org_id, period_start)`, `(org_id, enrollment_id)` | Phiếu theo kỳ, phiếu của một học sinh |
+| `payments` | `(org_id, invoice_id)` | Số còn nợ |
 | `notifications` | `(org_id, user_id, read_at)` | Hộp thông báo |
 | `audit_events` | `(org_id, created_at)` | Tra cứu nhật ký |
 

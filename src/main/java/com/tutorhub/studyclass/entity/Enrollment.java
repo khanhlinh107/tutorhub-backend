@@ -3,6 +3,7 @@ package com.tutorhub.studyclass.entity;
 import com.tutorhub.common.entity.BaseEntity;
 import com.tutorhub.student.entity.Student;
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -45,6 +46,10 @@ public class Enrollment extends BaseEntity {
     @Column(name = "active_marker")
     private Boolean activeMarker;
 
+    /** Applies to every invoice issued from now on. */
+    @Embedded
+    private Discount discount;
+
     protected Enrollment() {
     }
 
@@ -55,6 +60,7 @@ public class Enrollment extends BaseEntity {
         this.startDate = startDate;
         this.status = EnrollmentStatus.ACTIVE;
         this.activeMarker = Boolean.TRUE;
+        this.discount = Discount.NONE;
     }
 
     /** @param lastDay the day before {@code startDate} when the student never started */
@@ -91,5 +97,13 @@ public class Enrollment extends BaseEntity {
 
     public EnrollmentStatus getStatus() {
         return status;
+    }
+
+    public Discount getDiscount() {
+        return discount;
+    }
+
+    public void setDiscount(Discount discount) {
+        this.discount = discount;
     }
 }

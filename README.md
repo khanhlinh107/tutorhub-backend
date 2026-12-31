@@ -47,7 +47,7 @@ Sau khi thấy log `Started TutorhubBackendApplication`, mở:
 - Để có tài khoản SUPER_ADMIN, đặt `APP_ADMIN_EMAIL` và `APP_ADMIN_PASSWORD` trước khi chạy.
 - Giáo viên và phòng học cần gói Business: đăng nhập SUPER_ADMIN, mở "Các đơn vị" để kích hoạt, rồi chủ đơn vị chọn mô hình Trung tâm.
 - Nhập học sinh từ Excel cần gói Premium trở lên. Tuyển sinh trực tuyến có ở mọi gói: mở trang của một lớp, bật "Nhận đăng ký qua mạng" rồi gửi liên kết cho phụ huynh.
-- Muốn có sẵn dữ liệu để thử, đặt `APP_DEMO_PASSWORD` trước khi chạy. Ứng dụng tạo một trung tâm mẫu có lớp, lịch và điểm danh của tháng trước; mọi tài khoản mẫu dùng mật khẩu đó. Danh sách tài khoản ở [docs/demo-giua-ky.md](docs/demo-giua-ky.md).
+- Muốn có sẵn dữ liệu để thử, đặt `APP_DEMO_PASSWORD` trước khi chạy. Ứng dụng tạo một trung tâm mẫu có lớp, lịch, điểm danh và phiếu học phí của tháng trước; mọi tài khoản mẫu dùng mật khẩu đó. Danh sách tài khoản ở [docs/demo-giua-ky.md](docs/demo-giua-ky.md).
 - Dữ liệu H2 mất khi tắt ứng dụng.
 
 ## Chạy với PostgreSQL

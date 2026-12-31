@@ -36,6 +36,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -57,14 +58,16 @@ public class ScheduleService {
     private final ClassService classes;
     private final Timetable timetable;
     private final AuditService audit;
+    private final ApplicationEventPublisher events;
 
     public ScheduleService(ScheduleRepository schedules, ClassSessionRepository sessions, ClassService classes,
-            Timetable timetable, AuditService audit) {
+            Timetable timetable, AuditService audit, ApplicationEventPublisher events) {
         this.schedules = schedules;
         this.sessions = sessions;
         this.classes = classes;
         this.timetable = timetable;
         this.audit = audit;
+        this.events = events;
     }
 
     public List<ScheduleResponse> list(CurrentUser user, UUID classId) {
@@ -127,6 +130,7 @@ public class ScheduleService {
         List<ClassSession> kept = kept(user.orgId(), old, later, replacement == null ? Set.of()
                 : new HashSet<>(dates(replacement)));
         List<ClassSession> removed = later.stream().filter(s -> !kept.contains(s)).toList();
+        events.publishEvent(new LessonPlanChanged(studyClass, plannedDays(removed)));
         sessions.deleteAll(removed);
         old.endBefore(from);
         sessions.flush(); // the overlap check below must not see the removed lessons
@@ -177,11 +181,17 @@ public class ScheduleService {
             dates(schedule).stream().filter(date -> !skipped.contains(date))
                     .forEach(date -> lessons.add(ClassSession.ofSchedule(schedule, date)));
         }
-        timetable.requireFree(user, created.getFirst().getStudyClass(), booking,
+        StudyClass studyClass = created.getFirst().getStudyClass();
+        events.publishEvent(new LessonPlanChanged(studyClass, plannedDays(lessons)));
+        timetable.requireFree(user, studyClass, booking,
                 lessons.stream().map(s -> new Period(s.getStartsAt(), s.getEndsAt())).toList(), null);
         schedules.saveAll(created);
         sessions.saveAll(lessons);
         return lessons.size();
+    }
+
+    private static List<LocalDate> plannedDays(List<ClassSession> lessons) {
+        return lessons.stream().map(ClassSession::getOriginalDate).toList();
     }
 
     private static List<LocalDate> dates(Schedule s) {

@@ -8,10 +8,13 @@
 | V4 | `V4__registration_requests.sql` | `registration_requests`; `classes.enrollment_open`, `enrollment_info` |
 | V5 | `V5__schedules_sessions.sql` | `schedules`, `class_sessions` |
 | V6 | `V6__attendance.sql` | `attendance`; `class_sessions.attendance_version` |
+| V7 | `V7__tuition.sql` | `fee_policies`, `invoices`, `invoice_adjustments`, `payments`; `enrollments.discount_type`, `discount_value` |
 
 Target design for all modules: [docs/design/erd.md](../docs/design/erd.md);
 `plans` and `subscriptions` are in [docs/design/plans.md](../docs/design/plans.md).
 
-`active_marker` is TRUE for the current row and NULL for history; it backs the "only one current row" constraints. `registration_requests.open_marker` does the same for requests that still wait.
+`active_marker` is TRUE for the current row and NULL for history; it backs the "only one current row" constraints. `registration_requests.open_marker` does the same for requests that still wait,
+and `invoices.live_marker` for the draft or issued invoice of a month. What is still owed is never stored: it is the total of an
+issued invoice minus its confirmed payments.
 
 Rules: UUID primary keys, `org_id` on tenant data with index, money as DECIMAL, never edit an applied migration.

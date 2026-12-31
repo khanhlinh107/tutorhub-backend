@@ -70,7 +70,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("SUPER_ADMIN")
                         .requestMatchers("/api/organization/**", "/api/teachers/**", "/api/rooms/**",
-                                "/api/registrations/**").hasRole("OWNER")
+                                "/api/registrations/**", "/api/fee-policies", "/api/invoices/**")
+                        .hasRole("OWNER")
                         .requestMatchers(HttpMethod.GET, "/api/students", "/api/students/*")
                         .hasAnyRole("OWNER", "TEACHER", "PARENT", "STUDENT")
                         .requestMatchers(HttpMethod.GET, "/api/classes", "/api/classes/*", "/api/classes/*/enrollments")

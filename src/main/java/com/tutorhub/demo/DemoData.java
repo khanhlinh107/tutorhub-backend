@@ -40,19 +40,32 @@ import com.tutorhub.student.service.StudentService;
 import com.tutorhub.studyclass.dto.ClassDtos.Admissions;
 import com.tutorhub.studyclass.dto.ClassDtos.ClassDetails;
 import com.tutorhub.studyclass.dto.ClassDtos.CreateClassRequest;
+import com.tutorhub.studyclass.dto.ClassDtos.DiscountRequest;
 import com.tutorhub.studyclass.dto.ClassDtos.EnrollRequest;
 import com.tutorhub.studyclass.dto.ClassDtos.UpdateClassRequest;
+import com.tutorhub.studyclass.dto.ClassDtos.UpdateEnrollmentRequest;
+import com.tutorhub.studyclass.entity.DiscountType;
 import com.tutorhub.studyclass.service.ClassService;
 import com.tutorhub.studyclass.service.EnrollmentService;
+import com.tutorhub.tuition.dto.FeeDtos.SetFeeRequest;
+import com.tutorhub.tuition.dto.InvoiceDtos.BatchRequest;
+import com.tutorhub.tuition.dto.InvoiceDtos.ClassPreview;
+import com.tutorhub.tuition.entity.ExcusedAbsenceRule;
+import com.tutorhub.tuition.entity.FeeType;
+import com.tutorhub.tuition.service.FeePolicyService;
+import com.tutorhub.tuition.service.InvoiceBatchService;
+import java.math.BigDecimal;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -103,13 +116,16 @@ public class DemoData implements ApplicationRunner {
     private final ScheduleService schedules;
     private final LessonService lessons;
     private final AttendanceService attendance;
+    private final FeePolicyService fees;
+    private final InvoiceBatchService batches;
     private final String password;
 
     public DemoData(UserRepository users, MembershipRepository memberships, PasswordService passwords,
             OrganizationService organizations, PlanService plans, RoomService rooms, StudentService students,
             GuardianService guardians, StudentRepository studentProfiles, GuardianRepository guardianProfiles,
             ClassService classes, EnrollmentService enrollments, ScheduleService schedules, LessonService lessons,
-            AttendanceService attendance, @Value("${app.demo.password:}") String password) {
+            AttendanceService attendance, FeePolicyService fees, InvoiceBatchService batches,
+            @Value("${app.demo.password:}") String password) {
         this.users = users;
         this.memberships = memberships;
         this.passwords = passwords;
@@ -125,6 +141,8 @@ public class DemoData implements ApplicationRunner {
         this.schedules = schedules;
         this.lessons = lessons;
         this.attendance = attendance;
+        this.fees = fees;
+        this.batches = batches;
         this.password = password;
     }
 
@@ -149,7 +167,7 @@ public class DemoData implements ApplicationRunner {
         UUID room102 = rooms.create(owner, new CreateRoomRequest("Phòng 102", 15)).id();
 
         Map<String, UUID> people = createStudents(center, owner);
-        // The whole previous month is complete, so its tuition can be tried out
+        // The whole previous month is complete, so its invoices are issued
         LocalDate start = BusinessTime.today().minusMonths(1).withDayOfMonth(1);
         UUID math = createClass(owner, new ClassDetails("Toán 9A", "Toán", 20), nam, MATH, people, start);
         UUID english = createClass(owner, new ClassDetails("Anh 8", "Tiếng Anh", 15), phuong, ENGLISH, people, start);
@@ -165,6 +183,15 @@ public class DemoData implements ApplicationRunner {
                 room101);
         cancelOneLesson(owner, english, start);
         markPastLessons(owner, start);
+
+        YearMonth month = YearMonth.from(start);
+        price(owner, math, month, FeeType.MONTHLY, 800_000);
+        price(owner, english, month, FeeType.MONTHLY, 1_000_000);
+        price(owner, literature, month, FeeType.PER_SESSION, 120_000);
+        enrollments.update(owner, literature, enrollments.list(owner, literature).getFirst().id(),
+                new UpdateEnrollmentRequest(null, null, null,
+                        new DiscountRequest(DiscountType.PERCENT, BigDecimal.TEN)));
+        issueInvoices(owner, month);
         log.info("Created the sample center from APP_DEMO_PASSWORD");
     }
 
@@ -240,6 +267,21 @@ public class DemoData implements ApplicationRunner {
             }
             attendance.save(owner, past.get(i).id(), new SaveAttendanceRequest(sheet.version(), records, null));
         }
+    }
+
+    private void price(CurrentUser owner, UUID classId, YearMonth from, FeeType type, int amount) {
+        fees.set(owner, classId, new SetFeeRequest(from, type, BigDecimal.valueOf(amount), ExcusedAbsenceRule.DEDUCT));
+    }
+
+    /** Due on the 10th, like most centers do. */
+    private void issueInvoices(CurrentUser owner, YearMonth month) {
+        List<ClassPreview> classes = batches.preview(owner, month).classes();
+        LocalDate today = BusinessTime.today();
+        LocalDate tenth = today.withDayOfMonth(10);
+        batches.save(owner, new BatchRequest(month,
+                classes.stream().map(ClassPreview::classId).collect(Collectors.toSet()),
+                tenth.isBefore(today) ? today : tenth, true,
+                classes.stream().map(ClassPreview::total).reduce(BigDecimal.ZERO, BigDecimal::add)));
     }
 
     private static AttendanceRecord record(SheetRow row, int number) {

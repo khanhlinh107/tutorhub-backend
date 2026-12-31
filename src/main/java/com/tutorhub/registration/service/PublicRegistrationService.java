@@ -18,11 +18,14 @@ import com.tutorhub.registration.repository.RegistrationRequestRepository;
 import com.tutorhub.studyclass.entity.StudyClass;
 import com.tutorhub.studyclass.repository.StudyClassRepository;
 import com.tutorhub.studyclass.service.ClassService;
+import com.tutorhub.tuition.dto.FeeDtos.CurrentFee;
+import com.tutorhub.tuition.service.FeePolicyService;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -38,16 +41,18 @@ public class PublicRegistrationService {
     private final OrganizationRepository organizations;
     private final StudyClassRepository classes;
     private final ClassService classService;
+    private final FeePolicyService fees;
     private final RegistrationRequestRepository registrations;
     private final ApplicationEventPublisher events;
     private final String frontendUrl;
 
     public PublicRegistrationService(OrganizationRepository organizations, StudyClassRepository classes,
-            ClassService classService, RegistrationRequestRepository registrations, ApplicationEventPublisher events,
-            @Value("${app.frontend-url}") String frontendUrl) {
+            ClassService classService, FeePolicyService fees, RegistrationRequestRepository registrations,
+            ApplicationEventPublisher events, @Value("${app.frontend-url}") String frontendUrl) {
         this.organizations = organizations;
         this.classes = classes;
         this.classService = classService;
+        this.fees = fees;
         this.registrations = registrations;
         this.events = events;
         this.frontendUrl = frontendUrl;
@@ -56,10 +61,13 @@ public class PublicRegistrationService {
     public AdmissionsPage openClasses(String slug) {
         Organization org = organization(slug);
         Map<UUID, Long> sizes = classService.sizes(org.getId());
+        Map<UUID, CurrentFee> prices = fees.current(org.getId()).stream()
+                .collect(Collectors.toMap(CurrentFee::classId, f -> f));
         return new AdmissionsPage(org.getName(), classes.findByOrgIdOrderByName(org.getId()).stream()
                 .filter(StudyClass::acceptsRegistrations)
                 .map(c -> new OpenClass(c.getId(), c.getName(), c.getSubject(), c.getEnrollmentInfo(),
-                        Math.max(0, c.getCapacity() - sizes.getOrDefault(c.getId(), 0L)))).toList());
+                        Math.max(0, c.getCapacity() - sizes.getOrDefault(c.getId(), 0L)), prices.get(c.getId())))
+                .toList());
     }
 
     /**

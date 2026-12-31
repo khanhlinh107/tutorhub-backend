@@ -18,7 +18,7 @@ Tổng phiếu = học phí − giảm giá ± điều chỉnh kỳ trước
 
 - **Làm tròn** đến 1.000đ gần nhất, từ 500đ thì làm tròn lên. Nhân trước, chia sau; không làm tròn đơn giá một buổi.
 - **Giảm giá** theo % được tính trên học phí đã làm tròn, rồi làm tròn tiếp. Giảm số tiền cố định không vượt quá học phí.
-- Theo tháng, học đủ thì trả đúng giá tháng, dù tháng có 8 hay 9 buổi.
+- Theo tháng, học đủ thì trả đúng giá tháng, dù tháng có 8 hay 9 buổi. Lớp khai giảng giữa tháng cũng vậy, vì N chỉ gồm các buổi đã xếp; muốn thu ít hơn thì đặt giá riêng cho tháng đó.
 - N = 0 thì không lập dòng học phí.
 
 ## 2. Buổi nào phải trả tiền?
@@ -38,7 +38,7 @@ Chỉ xét buổi có ngày gốc nằm trong thời gian học sinh ghi danh, t
 
 - Buổi học bù **không bao giờ được đếm thêm**; nó chỉ khiến buổi gốc được tính tiền.
 - "Đã học bù" nghĩa là buổi bù đã diễn ra và học sinh có mặt, đi muộn hoặc vắng không phép ở buổi đó.
-- Còn buổi chưa điểm danh thì chưa được phát hành phiếu; hệ thống liệt kê các buổi còn thiếu.
+- Còn buổi chưa điểm danh thì chưa được phát hành phiếu; hệ thống liệt kê các buổi còn thiếu, kể cả buổi học bù đã diễn ra.
 
 ## 3. Thay đổi sau khi đã phát hành
 
@@ -50,7 +50,11 @@ Phiếu đã phát hành không bị sửa. Nếu sau đó học sinh học bù 
 
 "Đã tính" gồm cả những lần điều chỉnh trước cho tháng đó, nên một thay đổi không bị cộng hai lần. Nếu khoản trừ lớn hơn phiếu kỳ sau, phiếu đó bằng 0đ và phần còn lại chuyển tiếp. Hoàn tiền mặt nằm ngoài MVP.
 
-Giá mới chỉ áp dụng từ đầu một tháng chưa có phiếu phát hành.
+Sau khi tháng có phiếu phát hành:
+
+- Không thêm hoặc bớt được buổi học của tháng đó, vì N quyết định đơn giá mỗi buổi. Sửa điểm danh và học bù thì vẫn được.
+- Giá mới chỉ áp dụng từ đầu một tháng chưa có phiếu phát hành.
+- Phiếu lập sai thì hủy kèm lý do rồi lập lại. Phải hủy phiếu mới trước phiếu cũ mà nó điều chỉnh, và phải hủy các khoản thu của phiếu trước.
 
 ## 4. Năm ví dụ
 

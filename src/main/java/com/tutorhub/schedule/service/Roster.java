@@ -31,12 +31,18 @@ public class Roster {
      */
     public List<Enrollment> of(ClassSession session) {
         ClassSession planned = session.getMakeupOf() == null ? session : session.getMakeupOf();
-        List<Enrollment> enrolled = enrolled(planned).stream().filter(e -> e.covers(session.getDate())).toList();
+        List<Enrollment> enrolled = enrolled(planned).stream().filter(e -> belongs(e, session)).toList();
         if (session.getMakeupOf() == null) {
             return enrolled;
         }
         Set<UUID> due = due(planned, session.getId());
         return enrolled.stream().filter(e -> due.contains(e.getId())).toList();
+    }
+
+    /** Whether the enrollment covers both the planned day and the day the lesson takes place. */
+    public static boolean belongs(Enrollment enrollment, ClassSession session) {
+        ClassSession planned = session.getMakeupOf() == null ? session : session.getMakeupOf();
+        return enrollment.covers(planned.getOriginalDate()) && enrollment.covers(session.getDate());
     }
 
     /** Students of a cancelled lesson, or absent with permission from a held one, who have not made it up yet. */

@@ -348,6 +348,7 @@ erDiagram
         string receipt_no "số biên lai"
         string method "CASH, TRANSFER"
         decimal amount
+        decimal remaining_after "còn nợ in trên biên lai"
         date paid_on
         string note
         string status "CONFIRMED, CANCELLED"
@@ -401,7 +402,7 @@ erDiagram
 - `invoice_adjustments`: `UNIQUE (invoice_id, adjusts_invoice_id)`, số tiền khác 0.
 - **Còn nợ = `total_amount` − tổng `payments` có trạng thái CONFIRMED.** Không lưu số nợ thành cột. "Đóng một phần", "đã đóng", "quá hạn" cũng được suy ra khi đọc.
 - `payment_events`: `UNIQUE (org_id, provider, provider_event_id)`, nên webhook gửi lặp chỉ ghi một lần. Giao dịch chưa khớp phiếu nằm ở bảng này; dòng `payments` chỉ có khi tiền đã thuộc về một phiếu.
-- `payments`: `UNIQUE (org_id, receipt_no)`. Khoản ghi sai được hủy kèm lý do, không bị xóa.
+- `payments`: `UNIQUE (org_id, receipt_no)`. Khoản ghi sai được hủy kèm lý do, không bị xóa. `remaining_after` chỉ để in lại đúng biên lai cũ, không dùng để tính nợ.
 - `reminder_logs`: `UNIQUE (org_id, dedupe_key)`; khóa gồm phiếu, người nhận, mốc nhắc và kênh.
 
 ## 7. Học tập và thông báo (FR14–FR20)

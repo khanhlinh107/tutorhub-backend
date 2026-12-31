@@ -9,6 +9,8 @@ import com.tutorhub.common.exception.NotFoundException;
 import com.tutorhub.common.security.CurrentUser;
 import com.tutorhub.common.text.SearchText;
 import com.tutorhub.common.time.BusinessTime;
+import com.tutorhub.organization.entity.Organization;
+import com.tutorhub.organization.repository.OrganizationRepository;
 import com.tutorhub.schedule.service.LessonPlanChanged;
 import com.tutorhub.student.repository.StudentRepository;
 import com.tutorhub.studyclass.entity.StudyClass;
@@ -20,9 +22,12 @@ import com.tutorhub.tuition.dto.InvoiceDtos.InvoiceRow;
 import com.tutorhub.tuition.dto.InvoiceDtos.InvoiceState;
 import com.tutorhub.tuition.dto.InvoiceDtos.InvoiceSummary;
 import com.tutorhub.tuition.dto.InvoiceDtos.UpdateInvoiceRequest;
+import com.tutorhub.tuition.dto.PaymentDtos.PaymentLine;
+import com.tutorhub.tuition.dto.PaymentDtos.Transfer;
 import com.tutorhub.tuition.entity.Invoice;
 import com.tutorhub.tuition.entity.InvoiceAdjustment;
 import com.tutorhub.tuition.entity.InvoiceStatus;
+import com.tutorhub.tuition.entity.Payment;
 import com.tutorhub.tuition.repository.InvoiceRepository;
 import com.tutorhub.tuition.repository.PaymentRepository;
 import java.math.BigDecimal;
@@ -53,15 +58,18 @@ public class InvoiceService {
     private final PaymentRepository payments;
     private final ClassService classes;
     private final StudentRepository students;
+    private final OrganizationRepository organizations;
     private final UserRepository users;
     private final AuditService audit;
 
     public InvoiceService(InvoiceRepository invoices, PaymentRepository payments, ClassService classes,
-            StudentRepository students, UserRepository users, AuditService audit) {
+            StudentRepository students, OrganizationRepository organizations, UserRepository users,
+            AuditService audit) {
         this.invoices = invoices;
         this.payments = payments;
         this.classes = classes;
         this.students = students;
+        this.organizations = organizations;
         this.users = users;
         this.audit = audit;
     }
@@ -181,8 +189,9 @@ public class InvoiceService {
         InvoiceState state = InvoiceState.of(i.getStatus(), i.getTotalAmount(), paid);
         boolean owed = state == InvoiceState.UNPAID || state == InvoiceState.PARTIAL;
         BigDecimal remaining = owed ? i.getTotalAmount().subtract(paid) : BigDecimal.ZERO;
-        Map<UUID, String> names = users.findAllById(Stream.of(i.getIssuedBy(), i.getCancelledBy())
-                .filter(Objects::nonNull).distinct().toList()).stream()
+        List<Payment> received = payments.findByOrgIdAndInvoiceIdOrderByCreatedAt(i.getOrgId(), i.getId());
+        Map<UUID, String> names = users.findAllById(Stream.concat(Stream.of(i.getIssuedBy(), i.getCancelledBy()),
+                received.stream().map(Payment::getRecordedBy)).filter(Objects::nonNull).distinct().toList()).stream()
                 .collect(Collectors.toMap(User::getId, User::getFullName));
         return new InvoiceDetail(i.getId(), i.getCode(), i.getMonth(), i.getStudyClass().getId(),
                 i.getStudyClass().getName(), i.getStudyClass().getSubject(), i.getEnrollment().getStudent().getId(),
@@ -194,7 +203,18 @@ public class InvoiceService {
                         .map(a -> line(a.getInvoice(), a.getAmount())).toList(),
                 i.getTotalAmount(), paid, remaining, i.getDueDate(), state,
                 owed && i.getDueDate().isBefore(BusinessTime.today()), i.getIssuedAt(), names.get(i.getIssuedBy()),
-                i.getCancelledAt(), names.get(i.getCancelledBy()), i.getCancelReason());
+                i.getCancelledAt(), names.get(i.getCancelledBy()), i.getCancelReason(),
+                received.stream().map(p -> new PaymentLine(p.getId(), p.getReceiptNo(), p.getMethod(), p.getAmount(),
+                        p.getPaidOn(), p.getNote(), p.getStatus(), p.getCreatedAt(), names.get(p.getRecordedBy()),
+                        p.getCancelReason())).toList(),
+                owed ? transfer(i, remaining) : null);
+    }
+
+    private Transfer transfer(Invoice i, BigDecimal remaining) {
+        Organization o = organizations.findById(i.getOrgId()).orElseThrow();
+        return o.getBankBin() == null ? null
+                : new Transfer(VietQr.of(o.getBankBin(), o.getBankAccountNo(), remaining, i.getCode()), o.getBankBin(),
+                        o.getBankAccountNo(), o.getBankAccountName(), remaining, i.getCode());
     }
 
     private static AdjustmentLine line(Invoice other, BigDecimal amount) {

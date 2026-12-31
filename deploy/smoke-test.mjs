@@ -119,6 +119,14 @@ await step('takes attendance', async () => {
   assert.equal(month.students[0].percent, 100)
 })
 
+await step('an unpaid invoice of the sample center has a VietQR code', async () => {
+  const { items } = (await api('GET', '/invoices?size=1')).data
+  const invoice = (await api('GET', `/invoices/${items[0].id}`)).data
+  assert.equal(invoice.remaining, invoice.total - invoice.paid)
+  assert.equal(invoice.transfer.amount, invoice.remaining)
+  assert.match(invoice.transfer.qr, /^000201.*6304[0-9A-F]{4}$/)
+})
+
 await step('closes the class', async () => {
   await api('PATCH', `/classes/${studyClass.id}`, { status: 'CLOSED' })
 })

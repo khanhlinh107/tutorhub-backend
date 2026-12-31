@@ -38,7 +38,9 @@
 - Tuition (`tuition`), rules in [docs/design/tuition.md](../docs/design/tuition.md): `Tuition` is the formula without a
   database, `ClassMonth` decides which lessons are charged, and `Billing` puts both together with prices and corrections of
   earlier months. The preview and the batch both use `Billing`, so what the owner checked is what gets issued.
-  Lock order: organization (invoice numbers) → classes by id → invoice row.
+  Lock order: organization (invoice and receipt numbers) → classes by id → invoice row.
+- Payments: what is owed is always computed as total minus confirmed payments; `payments.remaining_after` only repeats a
+  receipt as it was printed. `VietQr` builds the QR text; the browser draws it.
 - Errors: `GlobalExceptionHandler` maps exceptions to `ApiError {status, code, message, path, timestamp, errors}`.
 - Persistence: JPA with `ddl-auto=validate`; schema owned by Flyway. Profiles: `dev` (H2, PostgreSQL mode),
   `postgres`, `prod` (Swagger disabled).

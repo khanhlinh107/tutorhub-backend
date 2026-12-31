@@ -52,9 +52,12 @@ project plan sheet, tab "API & Swagger".
 | GET | `/api/invoices/preview/{classId}?month` | OWNER | The same for one class, per student with the lessons behind each amount |
 | POST | `/api/invoices/batch` | OWNER | `{month, classIds[], dueDate, publish, expectedTotal}`; `publish: false` saves drafts. Repeating it creates nothing twice. 409 `BATCH_NOT_READY` (with the classes in `details`), `INVOICES_CHANGED` when the total is no longer `expectedTotal` |
 | GET | `/api/invoices?month&classId&state&q&page&size` | OWNER | Totals, counts per state and a page of invoices. Without `month`: everything that is still owed |
-| GET | `/api/invoices/{id}` | OWNER | The whole calculation, corrections in both directions, what is paid and owed |
+| GET | `/api/invoices/{id}` | OWNER | The whole calculation, corrections in both directions, payments, what is owed, and `transfer` with the text of the VietQR code (null when nothing is owed or there is no bank account) |
 | PATCH | `/api/invoices/{id}` | OWNER | `{dueDate}` or `{status: "CANCELLED", reason}`; 409 `INVOICE_NOT_ISSUED`, `INVOICE_HAS_PAYMENTS`, `INVOICE_ADJUSTED_LATER` |
 | GET | `/api/students/{id}/invoices` | OWNER | All invoices of a student, newest first |
+| POST | `/api/invoices/{id}/payments` | OWNER | `{method: CASH \| TRANSFER, amount, paidOn, note?, expectedRemaining}` → 201 receipt; 409 `REMAINING_CHANGED` when the debt is no longer `expectedRemaining`, 400 `PAYMENT_TOO_HIGH`, `INVALID_PAID_ON` |
+| GET | `/api/payments/{id}/receipt` | OWNER | The receipt, also of a cancelled payment |
+| PATCH | `/api/payments/{id}` | OWNER | `{status: "CANCELLED", reason}` for a payment recorded by mistake; 409 `PAYMENT_CANCELLED` |
 | GET | `/api/students/import/template` | OWNER, Premium | Empty `.xlsx` with instructions |
 | POST | `/api/students/import?preview` | OWNER, Premium | Multipart `file`. 200 `{imported, students, newGuardians, errors[{row, column, code, detail}]}`; any error means nothing was imported |
 | GET | `/api/public/{orgSlug}/classes` | Public | Organization name, open classes with free places and this month's price |

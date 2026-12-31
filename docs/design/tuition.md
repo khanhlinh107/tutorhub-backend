@@ -56,7 +56,18 @@ Sau khi tháng có phiếu phát hành:
 - Giá mới chỉ áp dụng từ đầu một tháng chưa có phiếu phát hành.
 - Phiếu lập sai thì hủy kèm lý do rồi lập lại. Phải hủy phiếu mới trước phiếu cũ mà nó điều chỉnh, và phải hủy các khoản thu của phiếu trước.
 
-## 4. Năm ví dụ
+## 4. Thu tiền
+
+```
+Còn nợ = tổng phiếu đã phát hành − các khoản thu đã xác nhận
+```
+
+- Một phiếu có thể đóng nhiều lần, bằng tiền mặt hoặc chuyển khoản. Mỗi lần thu có một biên lai với số riêng.
+- Không thu quá số còn nợ.
+- Khoản ghi nhầm thì hủy kèm lý do; số biên lai đó không dùng lại.
+- Mã VietQR trên phiếu có sẵn số tiền còn nợ và mã phiếu trong nội dung chuyển khoản.
+
+## 5. Năm ví dụ
 
 ### Ví dụ 1: Vào lớp giữa kỳ, tính theo tháng
 
@@ -104,7 +115,7 @@ Em vắng có phép ngày 30/03 và học bù ngày 03/04; các buổi khác đi
 
 Phiếu tháng 3 vẫn là 800.000đ dù giá đã tăng và học sinh đã học bù.
 
-## 5. Bảng đối chiếu cho kiểm thử
+## 6. Bảng đối chiếu cho kiểm thử
 
 Sprint 5 dùng bảng này làm dữ liệu cho kiểm thử tự động.
 

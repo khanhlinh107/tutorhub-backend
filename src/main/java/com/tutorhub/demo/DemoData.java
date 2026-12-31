@@ -50,10 +50,15 @@ import com.tutorhub.studyclass.service.EnrollmentService;
 import com.tutorhub.tuition.dto.FeeDtos.SetFeeRequest;
 import com.tutorhub.tuition.dto.InvoiceDtos.BatchRequest;
 import com.tutorhub.tuition.dto.InvoiceDtos.ClassPreview;
+import com.tutorhub.tuition.dto.InvoiceDtos.InvoiceRow;
+import com.tutorhub.tuition.dto.PaymentDtos.RecordPaymentRequest;
 import com.tutorhub.tuition.entity.ExcusedAbsenceRule;
 import com.tutorhub.tuition.entity.FeeType;
+import com.tutorhub.tuition.entity.PaymentMethod;
 import com.tutorhub.tuition.service.FeePolicyService;
 import com.tutorhub.tuition.service.InvoiceBatchService;
+import com.tutorhub.tuition.service.InvoiceService;
+import com.tutorhub.tuition.service.PaymentService;
 import java.math.BigDecimal;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -118,14 +123,16 @@ public class DemoData implements ApplicationRunner {
     private final AttendanceService attendance;
     private final FeePolicyService fees;
     private final InvoiceBatchService batches;
+    private final InvoiceService invoices;
+    private final PaymentService payments;
     private final String password;
 
     public DemoData(UserRepository users, MembershipRepository memberships, PasswordService passwords,
             OrganizationService organizations, PlanService plans, RoomService rooms, StudentService students,
             GuardianService guardians, StudentRepository studentProfiles, GuardianRepository guardianProfiles,
             ClassService classes, EnrollmentService enrollments, ScheduleService schedules, LessonService lessons,
-            AttendanceService attendance, FeePolicyService fees, InvoiceBatchService batches,
-            @Value("${app.demo.password:}") String password) {
+            AttendanceService attendance, FeePolicyService fees, InvoiceBatchService batches, InvoiceService invoices,
+            PaymentService payments, @Value("${app.demo.password:}") String password) {
         this.users = users;
         this.memberships = memberships;
         this.passwords = passwords;
@@ -143,6 +150,8 @@ public class DemoData implements ApplicationRunner {
         this.attendance = attendance;
         this.fees = fees;
         this.batches = batches;
+        this.invoices = invoices;
+        this.payments = payments;
         this.password = password;
     }
 
@@ -192,6 +201,7 @@ public class DemoData implements ApplicationRunner {
                 new UpdateEnrollmentRequest(null, null, null,
                         new DiscountRequest(DiscountType.PERCENT, BigDecimal.TEN)));
         issueInvoices(owner, month);
+        recordPayments(owner, month);
         log.info("Created the sample center from APP_DEMO_PASSWORD");
     }
 
@@ -282,6 +292,22 @@ public class DemoData implements ApplicationRunner {
                 classes.stream().map(ClassPreview::classId).collect(Collectors.toSet()),
                 tenth.isBefore(today) ? today : tenth, true,
                 classes.stream().map(ClassPreview::total).reduce(BigDecimal.ZERO, BigDecimal::add)));
+    }
+
+    /** Most families have paid. One child of the sample parent has not, so there is an invoice to try. */
+    private void recordPayments(CurrentUser owner, YearMonth month) {
+        List<InvoiceRow> issued = invoices.list(owner, month, null, null, null, 0, 100).items();
+        for (int i = 0; i < issued.size(); i++) {
+            InvoiceRow invoice = issued.get(i);
+            if (i % 4 == 3 || invoice.studentName().equals("Phạm Ngọc Diệp")) {
+                continue;
+            }
+            boolean part = i % 4 == 2;
+            payments.record(owner, invoice.id(), new RecordPaymentRequest(
+                    part ? PaymentMethod.CASH : PaymentMethod.TRANSFER,
+                    part ? BigDecimal.valueOf(300_000).min(invoice.total()) : invoice.total(), BusinessTime.today(),
+                    part ? "Đóng trước một phần tại lớp" : null, invoice.remaining()));
+        }
     }
 
     private static AttendanceRecord record(SheetRow row, int number) {

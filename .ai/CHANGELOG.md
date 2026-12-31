@@ -7,6 +7,12 @@
   and item rows as first planned, so no later change can reach an issued invoice. Corrections have their own table.
   Decision: after the invoices of a month are issued, its lessons can no longer be added or removed, because their number
   decides the price of each one. Attendance can still change; the difference goes into the next invoice.
+- Payments (FR11): cash and transfers recorded by hand, in parts if needed, numbered receipts, and a VietQR code per
+  invoice. The QR text is built here and checked against the examples of the NAPAS specification, so account numbers never
+  go to a picture service.
+  Decision: a payment is never changed or deleted, only cancelled with a reason, and its receipt number is not used again.
+  Decision: recording a payment names the debt the owner saw (`expectedRemaining`), so a double click or two open windows
+  cannot record the same money twice.
 - The admissions page shows the price of a class.
 - Deployment (IOC 944): Docker image, Compose file with automatic HTTPS, Render blueprint, smoke test, CI and
   [guide](../docs/deploy.md). Decision: the image contains the website, pinned to a frontend commit, so one address serves

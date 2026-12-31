@@ -1,6 +1,8 @@
 package com.tutorhub.tuition.dto;
 
 import com.tutorhub.studyclass.entity.Discount;
+import com.tutorhub.tuition.dto.PaymentDtos.PaymentLine;
+import com.tutorhub.tuition.dto.PaymentDtos.Transfer;
 import com.tutorhub.tuition.entity.FeeTerms;
 import com.tutorhub.tuition.entity.InvoiceLesson;
 import com.tutorhub.tuition.entity.InvoiceStatus;
@@ -133,13 +135,17 @@ public final class InvoiceDtos {
     /**
      * @param adjustments corrections of earlier months that are part of {@code total}
      * @param adjustedLater corrections of this invoice in later ones
+     * @param payments oldest first, including cancelled ones
+     * @param transfer how to pay the rest from a bank app; null when nothing is owed or the organization has no bank
+     *         account yet
      */
     public record InvoiceDetail(UUID id, String code, YearMonth month, UUID classId, String className, String subject,
             UUID studentId, String studentCode, String studentName, FeeTerms fee, int lessonCount, int chargedCount,
             List<InvoiceLesson> lessons, BigDecimal tuition, Discount discount, BigDecimal discountAmount,
             List<AdjustmentLine> adjustments, List<AdjustmentLine> adjustedLater, BigDecimal total, BigDecimal paid,
             BigDecimal remaining, LocalDate dueDate, InvoiceState state, boolean overdue, Instant issuedAt,
-            String issuedBy, Instant cancelledAt, String cancelledBy, String cancelReason) {
+            String issuedBy, Instant cancelledAt, String cancelledBy, String cancelReason, List<PaymentLine> payments,
+            Transfer transfer) {
     }
 
     /** Either a new due date, or status CANCELLED with a reason. Amounts of an issued invoice never change. */

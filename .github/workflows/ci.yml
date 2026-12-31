@@ -73,15 +73,22 @@ jobs:
         run: docker compose up -d && node smoke-test.mjs https://localhost
       - name: Back up, lose the data, restore
         run: |
-          count() { docker compose exec -T db psql -U tutorhub -Atc "select count(*) from students"; }
-          before=$(count)
+          count() { docker compose exec -T db psql -U tutorhub -Atc "select count(*) from $1"; }
+          files() { docker compose exec -T app sh -c "ls data/files | wc -l"; }
+          students=$(count students)
+          test "$(count files)" -gt 0
+          test "$(files)" = "$(count files)"
           docker compose exec -T db pg_dump -U tutorhub -Fc tutorhub > tutorhub.dump
+          docker compose exec -T app tar -C data/files -cf - . > tutorhub-files.tar
           docker compose exec -T db psql -q -U tutorhub -c "truncate organizations, users cascade"
-          test "$(count)" = 0
+          docker compose exec -T app sh -c "rm data/files/*"
+          test "$(count students)" = 0
           docker compose stop app
           docker compose exec -T db pg_restore -U tutorhub -d tutorhub --clean --if-exists < tutorhub.dump
-          test "$(count)" = "$before"
+          test "$(count students)" = "$students"
           docker compose start app
+          docker compose exec -T app tar -C data/files -xf - < tutorhub-files.tar
+          test "$(files)" = "$(count files)"
           node smoke-test.mjs https://localhost
       - name: Start on a server as small as the free plan of Render
         run: |

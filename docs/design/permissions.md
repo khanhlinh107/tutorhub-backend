@@ -68,6 +68,15 @@ Khách chưa đăng nhập xem được bảng giá, lớp đang mở tuyển v�
 
 Cổng thanh toán báo tiền về `/api/webhooks/payments/{orgId}` mà không đăng nhập. Thông báo chỉ được nhận khi chữ ký khớp khóa của đúng đơn vị đó; sai chữ ký, đơn vị không tồn tại hay chưa kết nối đều trả về cùng một lỗi `401`.
 
+Tệp chỉ tải được qua `/api/files/{id}/download`, không có đường dẫn công khai. Người không thuộc bảng dưới đây nhận `404`:
+
+| Tệp | Ai mở được |
+|---|---|
+| Tài liệu của lớp | Chủ đơn vị, giáo viên của lớp; học sinh đang học lớp đó và phụ huynh của em |
+| Đính kèm của bài tập | Như trên, khi bài đã giao. Bản nháp chỉ chủ đơn vị và giáo viên của lớp mở được |
+| Bài học sinh nộp | Chủ đơn vị, giáo viên của lớp; chính em đó và phụ huynh, kể cả sau khi em rời lớp |
+| Tệp vừa tải lên, chưa gắn vào đâu | Người tải lên |
+
 SUPER_ADMIN dùng JWT không có `org_id` và chỉ gọi được `/api/admin/**` cùng các API tài khoản, thông báo cá nhân. Muốn đổi đơn vị hoặc vai trò, người dùng gọi `/api/auth/switch-organization` để kiểm tra membership và nhận JWT mới.
 
 ## 4. Các ca kiểm thử bắt buộc
@@ -87,3 +96,6 @@ Dùng hai đơn vị A và B có dữ liệu giống nhau.
 | 9 | SUPER_ADMIN gọi API hồ sơ học sinh | `403` |
 | 10 | Giáo viên vừa bị khóa dùng JWT còn hạn | `403` |
 | 11 | Thông báo thanh toán ký bằng khóa của B gửi tới địa chỉ của A | `401`, không ghi gì |
+| 12 | STUDENT hoặc PARENT tải tệp của lớp mà em không học, hoặc đã rời | `404` |
+| 13 | STUDENT tải bài nộp của bạn cùng lớp | `404` |
+| 14 | STUDENT mở bài tập còn là bản nháp, hoặc tệp của nó | `404` |

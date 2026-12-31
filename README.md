@@ -47,8 +47,8 @@ Sau khi thấy log `Started TutorhubBackendApplication`, mở:
 - Để có tài khoản SUPER_ADMIN, đặt `APP_ADMIN_EMAIL` và `APP_ADMIN_PASSWORD` trước khi chạy.
 - Giáo viên và phòng học cần gói Business: đăng nhập SUPER_ADMIN, mở "Các đơn vị" để kích hoạt, rồi chủ đơn vị chọn mô hình Trung tâm.
 - Nhập học sinh từ Excel cần gói Premium trở lên. Tuyển sinh trực tuyến có ở mọi gói: mở trang của một lớp, bật "Nhận đăng ký qua mạng" rồi gửi liên kết cho phụ huynh.
-- Muốn có sẵn dữ liệu để thử, đặt `APP_DEMO_PASSWORD` trước khi chạy. Ứng dụng tạo một trung tâm mẫu có lớp, lịch, điểm danh, phiếu học phí và khoản thu của tháng trước; mọi tài khoản mẫu dùng mật khẩu đó. Danh sách tài khoản ở [docs/demo-giua-ky.md](docs/demo-giua-ky.md).
-- Dữ liệu H2 mất khi tắt ứng dụng.
+- Muốn có sẵn dữ liệu để thử, đặt `APP_DEMO_PASSWORD` trước khi chạy. Ứng dụng tạo một trung tâm mẫu có lớp, lịch, điểm danh, phiếu học phí và khoản thu của tháng trước, bài tập và tài liệu; mọi tài khoản mẫu dùng mật khẩu đó. Danh sách tài khoản ở [docs/demo-giua-ky.md](docs/demo-giua-ky.md).
+- Dữ liệu H2 mất khi tắt ứng dụng, kể cả tệp đã tải lên.
 
 ## Chạy với PostgreSQL
 
@@ -61,6 +61,8 @@ export DB_PASSWORD=your-password
 export APP_JWT_SECRET=$(openssl rand -base64 48)
 ./mvnw spring-boot:run
 ```
+
+Tệp tải lên nằm trong thư mục `data/files`, đổi bằng `APP_FILES_DIR`.
 
 Danh sách biến môi trường xem trong [.env.example](.env.example). Không commit secret thật.
 
@@ -82,11 +84,12 @@ Image Docker chứa cả trang web và API, chạy trên Render hoặc máy ch�
 ./mvnw test -Dtest=TenantIsolationTests,PostgresTenantIsolationTests   # cách ly giữa các đơn vị
 ./mvnw test -Dtest=EnrollmentTests,PostgresEnrollmentTests            # rút lớp giữ lịch sử, lớp đầy
 ./mvnw test -Dtest=RegistrationTests,StudentImportTests               # tuyển sinh không trùng, file Excel lỗi báo từng dòng
+./mvnw test -Dtest=FileTests,SubmissionTests                          # chỉ người của lớp tải được tệp, nộp muộn, nộp lại
 ./mvnw package     # tạo target/tutorhub-backend-0.0.1-SNAPSHOT.jar
 java -jar target/tutorhub-backend-0.0.1-SNAPSHOT.jar
 ```
 
-Test cách ly, ghi danh, tuyển sinh, nhập Excel, lịch học, điểm danh và phân quyền hồ sơ chạy trên cả H2 và PostgreSQL thật. PostgreSQL dùng cho test được tải tự động, không cần cài.
+Test cách ly, ghi danh, tuyển sinh, nhập Excel, lịch học, điểm danh, học phí, bài tập, tệp và phân quyền hồ sơ chạy trên cả H2 và PostgreSQL thật. PostgreSQL dùng cho test được tải tự động, không cần cài.
 
 GitHub Actions ([ci.yml](.github/workflows/ci.yml)) chạy toàn bộ test trên Java 21 và 25, quét khóa bí mật trong lịch sử Git, rồi dựng image, chạy bằng Docker Compose với HTTPS, đi hết luồng chính, sao lưu và khôi phục.
 
@@ -104,6 +107,10 @@ src/main/java/com/tutorhub
 ├── studyclass/          # lớp học, phân công giáo viên, ghi danh
 ├── registration/        # trang tuyển sinh công khai, duyệt đơn đăng ký
 ├── schedule/            # lịch lặp, buổi học, học bù, điểm danh
+├── tuition/             # học phí, phiếu, khoản thu, VietQR, đối soát chuyển khoản
+├── integration/         # cổng thanh toán (môi trường thử)
+├── file/                # tệp tải lên: kiểm tra loại tệp, lưu trên đĩa hoặc trong database
+├── learning/            # bài tập, bài nộp, chấm bài, tài liệu của lớp
 ├── plan/                # gói cước và quyền theo gói
 ├── admin/               # SUPER_ADMIN
 ├── audit/               # nhật ký thao tác
@@ -111,10 +118,10 @@ src/main/java/com/tutorhub
 └── email/               # gửi email (console hoặc SMTP)
 src/main/resources
 ├── application.yml      # profiles dev / postgres / prod
-└── db/migration/        # Flyway: V1 (baseline), V2 (tài khoản, đơn vị, gói cước), V3 (học sinh, lớp, ghi danh), V4 (tuyển sinh), V5 (lịch học), V6 (điểm danh)
+└── db/migration/        # Flyway: V1 (baseline), V2 (tài khoản, đơn vị, gói cước), V3 (học sinh, lớp, ghi danh), V4 (tuyển sinh), V5 (lịch học), V6 (điểm danh), V7 (học phí), V8 (đối soát), V9 (bài tập, tài liệu, tệp)
 ```
 
-Các module nghiệp vụ còn lại (billing, learning, notification, ...) sẽ được thêm dưới `com.tutorhub.<module>` theo kế hoạch.
+Các module nghiệp vụ còn lại (điểm kiểm tra, thông báo, báo cáo) sẽ được thêm dưới `com.tutorhub.<module>` theo kế hoạch.
 
 ## Quy ước
 

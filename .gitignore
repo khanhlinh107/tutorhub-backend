@@ -32,6 +32,9 @@ build/
 ### VS Code ###
 .vscode/
 
+### Uploaded files of a local run with PostgreSQL ###
+/data/
+
 ### Env & logs ###
 .env
 .env.*

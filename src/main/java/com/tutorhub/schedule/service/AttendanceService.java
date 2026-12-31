@@ -235,19 +235,11 @@ public class AttendanceService {
                 .toList(), rows);
     }
 
-    /** A lesson and its make-up lesson count once, so making up an absence restores the percentage. */
     private static MonthlyRow monthlyRow(Enrollment e, List<Attendance> saved) {
-        Map<UUID, Boolean> attended = new HashMap<>();
-        Map<UUID, AttendanceStatus> statuses = new LinkedHashMap<>();
-        for (Attendance a : saved) {
-            ClassSession lesson = a.getSession().getMakeupOf() == null ? a.getSession() : a.getSession().getMakeupOf();
-            attended.merge(lesson.getId(), a.getStatus().attended(), Boolean::logicalOr);
-            statuses.put(a.getSession().getId(), a.getStatus());
-        }
-        int count = (int) attended.values().stream().filter(Boolean::booleanValue).count();
+        AttendanceCount count = AttendanceCount.of(saved);
         return new MonthlyRow(e.getId(), e.getStudent().getId(), e.getStudent().getCode(), e.getStudent().getFullName(),
-                statuses, count, attended.size(),
-                attended.isEmpty() ? null : Math.round(count * 100f / attended.size()));
+                saved.stream().collect(Collectors.toMap(a -> a.getSession().getId(), Attendance::getStatus)),
+                count.attended(), count.total(), count.percent());
     }
 
     /** Attended lessons outside the enrollment would never be charged, so the dates are refused instead. */

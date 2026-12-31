@@ -84,7 +84,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * A sample center for demos, created at startup when {@code app.demo.password} is set and it does not exist yet.
- * It goes through the services, so it follows the same rules as real input. Only the accounts are created directly,
+ * It goes through the services, so it follows the same rules as real input. The accounts are created directly,
  * because nobody reads their mailboxes. All people are invented and nothing here can reach a real person or bank.
  */
 @Component
@@ -94,11 +94,13 @@ public class DemoData implements ApplicationRunner {
     public static final String TEACHER = "nam@example.com";
     public static final String PARENT = "phuhuynh@example.com";
     public static final String STUDENT = "hocsinh@example.com";
+    /** The person behind {@link #STUDENT}. */
+    static final String STUDENT_NAME = "Phạm Ngọc Diệp";
 
     private static final Logger log = LoggerFactory.getLogger(DemoData.class);
 
     private static final List<String> MATH = List.of("Nguyễn Minh An", "Trần Quốc Bảo", "Hoàng Gia Bình",
-            "Phạm Ngọc Diệp", "Đỗ Tiến Dũng", "Vũ Thu Giang", "Lê Thu Hà", "Phạm Gia Huy", "Bùi Đức Khải",
+            STUDENT_NAME, "Đỗ Tiến Dũng", "Vũ Thu Giang", "Lê Thu Hà", "Phạm Gia Huy", "Bùi Đức Khải",
             "Đỗ Khánh Linh", "Nguyễn Hoàng Long", "Lý Hải Nam", "Trần Bảo Ngọc", "Đặng Yến Nhi", "Cao Minh Quân",
             "Ngô Phương Thảo", "Mai Anh Tuấn", "Phan Hải Yến");
     private static final List<String> ENGLISH = List.of("Nguyễn Đức Anh", "Lê Mai Chi", "Trần Thùy Dương",
@@ -107,7 +109,7 @@ public class DemoData implements ApplicationRunner {
     private static final List<String> LITERATURE = List.of("Vũ Ngọc Ánh", "Lê Mai Chi", "Đinh Bảo Hân", "Hà Minh Khôi",
             "Nguyễn Hà My", "Tạ Kim Ngân", "Trịnh Gia Phúc", "Bùi Thảo Vy");
     /** The two children of the sample parent. */
-    private static final Set<String> SIBLINGS = Set.of("Phạm Ngọc Diệp", "Phạm Gia Huy");
+    private static final Set<String> SIBLINGS = Set.of(STUDENT_NAME, "Phạm Gia Huy");
 
     private final UserRepository users;
     private final MembershipRepository memberships;
@@ -129,6 +131,7 @@ public class DemoData implements ApplicationRunner {
     private final InvoiceService invoices;
     private final PaymentService payments;
     private final GatewayService gateway;
+    private final DemoHomework homework;
     private final String password;
 
     public DemoData(UserRepository users, MembershipRepository memberships, PasswordService passwords,
@@ -136,7 +139,8 @@ public class DemoData implements ApplicationRunner {
             GuardianService guardians, StudentRepository studentProfiles, GuardianRepository guardianProfiles,
             ClassService classes, EnrollmentService enrollments, ScheduleService schedules, LessonService lessons,
             AttendanceService attendance, FeePolicyService fees, InvoiceBatchService batches, InvoiceService invoices,
-            PaymentService payments, GatewayService gateway, @Value("${app.demo.password:}") String password) {
+            PaymentService payments, GatewayService gateway, DemoHomework homework,
+            @Value("${app.demo.password:}") String password) {
         this.users = users;
         this.memberships = memberships;
         this.passwords = passwords;
@@ -157,6 +161,7 @@ public class DemoData implements ApplicationRunner {
         this.invoices = invoices;
         this.payments = payments;
         this.gateway = gateway;
+        this.homework = homework;
         this.password = password;
     }
 
@@ -168,15 +173,13 @@ public class DemoData implements ApplicationRunner {
             return;
         }
         Organization center = organizations.create("Trung tâm Cô Hoa");
-        Membership ownerMembership = account(center, OWNER, "Nguyễn Thị Hoa", Role.OWNER);
-        CurrentUser owner = new CurrentUser(ownerMembership.getUser().getId(), center.getId(), ownerMembership.getId(),
-                Role.OWNER);
+        CurrentUser owner = caller(account(center, OWNER, "Nguyễn Thị Hoa", Role.OWNER));
         plans.activate(owner, center.getId(), PlanCode.BUSINESS, 12, "Dữ liệu mẫu");
         organizations.update(owner, new UpdateOrganizationRequest(null, OrganizationModel.CENTER,
                 new UpdateOrganizationRequest.BankAccount("970436", "TUTORHUBDEMO", "NGUYEN THI HOA")));
 
-        UUID nam = account(center, TEACHER, "Trần Văn Nam", Role.TEACHER).getId();
-        UUID phuong = account(center, "phuong@example.com", "Lê Thu Phương", Role.TEACHER).getId();
+        CurrentUser nam = caller(account(center, TEACHER, "Trần Văn Nam", Role.TEACHER));
+        CurrentUser phuong = caller(account(center, "phuong@example.com", "Lê Thu Phương", Role.TEACHER));
         UUID room101 = rooms.create(owner, new CreateRoomRequest("Phòng 101", 20)).id();
         UUID room102 = rooms.create(owner, new CreateRoomRequest("Phòng 102", 15)).id();
 
@@ -185,16 +188,15 @@ public class DemoData implements ApplicationRunner {
         LocalDate start = BusinessTime.today().minusMonths(1).withDayOfMonth(1);
         UUID math = createClass(owner, new ClassDetails("Toán 9A", "Toán", 20), nam, MATH, people, start);
         UUID english = createClass(owner, new ClassDetails("Anh 8", "Tiếng Anh", 15), phuong, ENGLISH, people, start);
-        UUID literature = createClass(owner, new ClassDetails("Văn 7", "Ngữ văn", 15), ownerMembership.getId(),
-                LITERATURE, people, start);
+        UUID literature = createClass(owner, new ClassDetails("Văn 7", "Ngữ văn", 15), owner, LITERATURE,
+                people, start);
         classes.update(owner, math, new UpdateClassRequest(null, null,
                 new Admissions(true, "Tối thứ Ba và thứ Năm, 18:00–19:30. Phù hợp với học sinh ôn thi vào lớp 10.")));
 
         LocalTime evening = LocalTime.of(18, 0);
         repeat(owner, math, Set.of(DayOfWeek.TUESDAY, DayOfWeek.THURSDAY), evening, start, nam, room101);
         repeat(owner, english, Set.of(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY), evening, start, phuong, room102);
-        repeat(owner, literature, Set.of(DayOfWeek.SATURDAY), LocalTime.of(8, 0), start, ownerMembership.getId(),
-                room101);
+        repeat(owner, literature, Set.of(DayOfWeek.SATURDAY), LocalTime.of(8, 0), start, owner, room101);
         cancelOneLesson(owner, english, start);
         markPastLessons(owner, start);
 
@@ -207,6 +209,9 @@ public class DemoData implements ApplicationRunner {
                         new DiscountRequest(DiscountType.PERCENT, BigDecimal.TEN)));
         issueInvoices(owner, month);
         recordPayments(owner, month);
+
+        homework.math(nam, math);
+        homework.english(phuong, english);
         log.info("Created the sample center from APP_DEMO_PASSWORD");
     }
 
@@ -214,6 +219,10 @@ public class DemoData implements ApplicationRunner {
         User user = new User(email, passwords.encode(password), fullName);
         user.confirmEmail();
         return memberships.save(new Membership(center, users.save(user), role));
+    }
+
+    private static CurrentUser caller(Membership m) {
+        return new CurrentUser(m.getUser().getId(), m.getOrganization().getId(), m.getId(), m.getRole());
     }
 
     /** Every student has a guardian; the sample parent and student can log in. */
@@ -238,23 +247,23 @@ public class DemoData implements ApplicationRunner {
                                 Relationship.OTHER));
             }
         }
-        studentProfiles.findById(people.get("Phạm Ngọc Diệp")).orElseThrow()
-                .setUserId(account(center, STUDENT, "Phạm Ngọc Diệp", Role.STUDENT).getUser().getId());
+        studentProfiles.findById(people.get(STUDENT_NAME)).orElseThrow()
+                .setUserId(account(center, STUDENT, STUDENT_NAME, Role.STUDENT).getUser().getId());
         return people;
     }
 
-    private UUID createClass(CurrentUser owner, ClassDetails details, UUID teacher, List<String> names,
+    private UUID createClass(CurrentUser owner, ClassDetails details, CurrentUser teacher, List<String> names,
             Map<String, UUID> people, LocalDate start) {
         UUID id = classes.create(owner, new CreateClassRequest(details, null)).id();
-        classes.assignTeacher(owner, id, teacher);
+        classes.assignTeacher(owner, id, teacher.membershipId());
         names.forEach(name -> enrollments.enroll(owner, id, new EnrollRequest(people.get(name), start)));
         return id;
     }
 
     private void repeat(CurrentUser owner, UUID classId, Set<DayOfWeek> days, LocalTime from, LocalDate start,
-            UUID teacher, UUID room) {
+            CurrentUser teacher, UUID room) {
         schedules.create(owner, classId, new CreateScheduleRequest(days, from, from.plusMinutes(90), start,
-                start.plusMonths(6), teacher, room));
+                start.plusMonths(6), teacher.membershipId(), room));
     }
 
     /** The second lesson of the class was cancelled and made up on the Sunday after it. */
@@ -310,7 +319,7 @@ public class DemoData implements ApplicationRunner {
         List<InvoiceRow> issued = invoices.list(owner, month, null, null, null, 0, 100).items();
         for (int i = 0; i < issued.size(); i++) {
             InvoiceRow invoice = issued.get(i);
-            if (invoice.studentName().equals("Phạm Ngọc Diệp")) {
+            if (invoice.studentName().equals(STUDENT_NAME)) {
                 continue;
             }
             switch (i % 4) {

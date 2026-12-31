@@ -27,7 +27,8 @@ ENV JAVA_TOOL_OPTIONS="-XX:InitialRAMPercentage=25 -XX:MaxRAMPercentage=50 -XX:+
 RUN java -XX:AOTCacheOutput=tutorhub.aot -Dspring.context.exit=onRefresh -jar tutorhub.jar \
     && java -XX:MaxRAM=512m -XX:AOTCache=tutorhub.aot -cp tutorhub.jar -version
 ENV SPRING_PROFILES_ACTIVE=prod APP_WEB_DIR=/app/web
-RUN useradd --system tutorhub
+# Uploaded files; mount a volume here to keep them, or set APP_FILES_STORE=database
+RUN useradd --system tutorhub && install -d -o tutorhub data/files
 USER tutorhub
 EXPOSE 8080
 CMD ["java", "-XX:AOTCache=tutorhub.aot", "-jar", "tutorhub.jar"]

@@ -141,6 +141,36 @@ await step('a payment notification with a wrong signature is refused', async () 
   assert.equal(matched.items[0].unmatched, 0)
 })
 
+await step('only the class can open its files', async () => {
+  const file = '%PDF-1.7 smoke test'
+  const form = new FormData()
+  form.append('file', new Blob([file]), 'kiem-tra.pdf')
+  const upload = await fetch(`${site}/api/files`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: form })
+  assert.equal(upload.status, 201, 'POST /files')
+  const { id } = await upload.json()
+  const material = { title: `Kiểm tra ${stamp}`, fileId: id }
+  await api('POST', `/classes/${studyClass.id}/materials`, material)
+  const open = (accessToken) => fetch(`${site}/api/files/${id}/download`, { headers: { Authorization: `Bearer ${accessToken}` } })
+  assert.equal(await (await open(token)).text(), file)
+  // The sample student is in another class
+  const other = (await api('POST', '/auth/login', { email: 'hocsinh@example.com', password })).data
+  const refused = await open(other.accessToken)
+  assert.equal(refused.status, 404)
+  await refused.text()
+})
+
+await step('the sample student sees homework and a published grade', async () => {
+  const owner = token
+  token = (await api('POST', '/auth/login', { email: 'hocsinh@example.com', password })).data.accessToken
+  const { items: [self] } = (await api('GET', '/students')).data
+  const homework = (await api('GET', `/students/${self.id}/assignments`)).data
+  const graded = homework.find((row) => row.state === 'GRADED')
+  assert(graded?.score > 0, 'no published grade')
+  const { work } = (await api('GET', `/students/${self.id}/assignments/${graded.id}`)).data
+  assert(work.feedback, 'no feedback')
+  token = owner
+})
+
 await step('closes the class', async () => {
   await api('PATCH', `/classes/${studyClass.id}`, { status: 'CLOSED' })
 })

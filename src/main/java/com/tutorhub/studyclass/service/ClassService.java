@@ -90,10 +90,17 @@ public class ClassService {
 
     /** The class if the caller may open it; otherwise 404, so nobody learns that it exists. */
     public StudyClass requireVisible(CurrentUser user, UUID id) {
-        return classes.findByIdAndOrgId(id, user.orgId())
-                .filter(c -> user.role() == Role.OWNER || user.role() == Role.TEACHER
-                        && classTeachers.findVisibleClassIds(user.orgId(), user.membershipId()).contains(id))
+        return classes.findByIdAndOrgId(id, user.orgId()).filter(c -> visibleIds(user).contains(id))
                 .orElseThrow(ClassService::notFound);
+    }
+
+    /** Classes the caller works with: all of them for the owner, the assigned ones for a teacher. */
+    public Set<UUID> visibleIds(CurrentUser user) {
+        return switch (user.role()) {
+            case OWNER -> classes.findIds(user.orgId());
+            case TEACHER -> classTeachers.findVisibleClassIds(user.orgId(), user.membershipId());
+            default -> Set.of();
+        };
     }
 
     /** Locks the class before checking access, so the returned status stays true until the transaction ends. */

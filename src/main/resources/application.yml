@@ -10,9 +10,9 @@ spring:
       ddl-auto: validate
   servlet:
     multipart:
-      # Same limit as StudentSheet.MAX_BYTES; the request also carries the form boundaries
-      max-file-size: 1MB
-      max-request-size: 1100KB
+      # Same limit as FileService.MAX_BYTES; the request also carries the form boundaries
+      max-file-size: 10MB
+      max-request-size: 10340KB
   flyway:
     enabled: true
     locations: classpath:db/migration
@@ -41,6 +41,10 @@ app:
     # Creates the first SUPER_ADMIN at startup when both are set
     email: ${APP_ADMIN_EMAIL:}
     password: ${APP_ADMIN_PASSWORD:}
+  files:
+    # disk = one file per upload in the directory below; database = for hosts that lose their disk on every start
+    store: ${APP_FILES_STORE:disk}
+    dir: ${APP_FILES_DIR:data/files}
   demo:
     # Creates a sample center at startup when set; all sample accounts get this password
     password: ${APP_DEMO_PASSWORD:}
@@ -81,6 +85,9 @@ spring:
 app:
   security:
     allow-generated-secret: true
+  files:
+    # The database lives in memory, so files must not outlast it
+    store: ${APP_FILES_STORE:database}
 
 ---
 spring:

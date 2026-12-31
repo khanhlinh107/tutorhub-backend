@@ -29,6 +29,7 @@ Giới hạn của gói miễn phí:
 
 - Ứng dụng ngủ sau 15 phút không có người dùng. Người vào đầu tiên phải chờ ứng dụng khởi động lại, nên hãy mở trang trước giờ demo vài phút.
 - Cơ sở dữ liệu hết hạn sau 30 ngày kể từ khi tạo và không có sao lưu.
+- Ổ đĩa trống lại sau mỗi lần khởi động. Vì vậy blueprint đặt `APP_FILES_STORE=database`: tệp tải lên nằm trong cơ sở dữ liệu và tính vào dung lượng của nó.
 - Không gửi được email qua cổng 587. Blueprint đặt `APP_MAIL_MODE=log`: email, kể cả liên kết xác minh, chỉ in trong mục **Logs**. Cách này chỉ dành cho demo. Để gửi thật, dùng dịch vụ email có cổng 2525, đặt `APP_MAIL_MODE=smtp` và nhập `APP_MAIL_FROM` cùng các biến `SMTP_*`.
 
 ## B. Máy chủ riêng
@@ -42,7 +43,7 @@ cp .env.example .env     # rồi điền các giá trị, xem chú thích trong 
 docker compose up -d --build
 ```
 
-[deploy/compose.yaml](../deploy/compose.yaml) chạy PostgreSQL, ứng dụng và Caddy. Caddy tự xin và gia hạn chứng chỉ HTTPS cho `DOMAIN`. PostgreSQL và cổng 8080 của ứng dụng không mở ra ngoài.
+[deploy/compose.yaml](../deploy/compose.yaml) chạy PostgreSQL, ứng dụng và Caddy. Caddy tự xin và gia hạn chứng chỉ HTTPS cho `DOMAIN`. PostgreSQL và cổng 8080 của ứng dụng không mở ra ngoài. Tệp tải lên nằm trong volume `files`, tách khỏi trang web, nên không ai mở được nếu không qua kiểm tra quyền của API.
 
 Lên phiên bản mới: sao lưu, `git pull`, rồi `docker compose up -d --build`.
 
@@ -54,23 +55,25 @@ Chạy từ máy bất kỳ có Node 20 trở lên:
 APP_DEMO_PASSWORD='mật khẩu mẫu' node deploy/smoke-test.mjs https://địa-chỉ
 ```
 
-Script kiểm tra HTTPS, trang web và các địa chỉ nội bộ không được mở, rồi đăng nhập vào trung tâm mẫu và đi hết luồng tạo lớp, ghi danh, xếp lịch, điểm danh. Nó để lại một lớp đã đóng tên "Kiểm tra …" và một học sinh.
+Script kiểm tra HTTPS, trang web và các địa chỉ nội bộ không được mở, rồi đăng nhập vào trung tâm mẫu và đi hết luồng tạo lớp, ghi danh, xếp lịch, điểm danh, tải tài liệu lên và kiểm tra người ngoài lớp không tải được. Nó để lại một lớp đã đóng tên "Kiểm tra …", một học sinh và một tài liệu.
 
 ## Sao lưu và khôi phục
 
 Trong thư mục `deploy` trên máy chủ riêng:
 
 ```bash
-# Sao lưu
+# Sao lưu cơ sở dữ liệu trước, rồi tới các tệp đã tải lên
 docker compose exec -T db pg_dump -U tutorhub -Fc tutorhub > tutorhub-$(date +%F).dump
+docker compose exec -T app tar -C data/files -cf - . > tutorhub-files-$(date +%F).tar
 
 # Khôi phục: thay toàn bộ dữ liệu hiện tại bằng bản sao lưu
 docker compose stop app
 docker compose exec -T db pg_restore -U tutorhub -d tutorhub --clean --if-exists < tutorhub-2027-01-22.dump
 docker compose start app
+docker compose exec -T app tar -C data/files -xf - < tutorhub-files-2027-01-22.tar
 ```
 
-Bản sao lưu chứa dữ liệu cá nhân, nên hãy cất ở nơi khác máy chủ và giới hạn người mở được. CI chạy đúng các lệnh này trong mỗi lần kiểm tra.
+Hai tệp sao lưu đi cùng nhau: thiếu tệp thứ hai thì bài nộp và tài liệu còn tên nhưng không mở được. Chúng chứa dữ liệu cá nhân, nên hãy cất ở nơi khác máy chủ và giới hạn người mở được. CI chạy đúng các lệnh này trong mỗi lần kiểm tra.
 
 ## Quay lại bản trước
 

@@ -58,10 +58,7 @@ public class LessonService {
 
     /** Both dates are inclusive. A teacher gets the lessons of every class they are assigned to. */
     public List<SessionResponse> list(CurrentUser user, LocalDate from, LocalDate to, UUID classId) {
-        long days = ChronoUnit.DAYS.between(from, to);
-        if (days < 0 || days >= MAX_DAYS) {
-            throw ApiException.badRequest("INVALID_DATE_RANGE", "The range must be 1 to " + MAX_DAYS + " days");
-        }
+        requireValidRange(from, to);
         if (classId != null) {
             classes.requireVisible(user, classId);
         }
@@ -72,6 +69,13 @@ public class LessonService {
                 .filter(s -> classId == null || s.getStudyClass().getId().equals(classId))
                 .filter(s -> visible == null || visible.contains(s.getStudyClass().getId())).toList();
         return describe(user.orgId(), found);
+    }
+
+    static void requireValidRange(LocalDate from, LocalDate to) {
+        long days = ChronoUnit.DAYS.between(from, to);
+        if (days < 0 || days >= MAX_DAYS) {
+            throw ApiException.badRequest("INVALID_DATE_RANGE", "The range must be 1 to " + MAX_DAYS + " days");
+        }
     }
 
     public SessionResponse get(CurrentUser user, UUID id) {

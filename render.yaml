@@ -32,6 +32,9 @@ services:
       # A demo without a mail account: emails are printed in the log. See docs/deploy.md to send them.
       - key: APP_MAIL_MODE
         value: log
+      # The free plan starts with an empty disk every time, so uploaded files go into the database
+      - key: APP_FILES_STORE
+        value: database
 
 databases:
   - name: tutorhub-db

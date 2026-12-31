@@ -36,7 +36,7 @@ public abstract class BaseEntity {
     }
 
     /** Databases keep microseconds, so an object looks the same before and after it is loaded again. */
-    private static Instant now() {
+    protected static Instant now() {
         return Instant.now().truncatedTo(ChronoUnit.MICROS);
     }
 

@@ -425,9 +425,10 @@ erDiagram
     assignments ||--o{ submissions : "nhận"
     enrollments ||--o{ submissions : "nộp"
     classes ||--o{ materials : "có"
-    files ||--o{ materials : "nội dung"
+    materials |o--o| files : "nội dung"
     assignments |o--o{ files : "đính kèm"
     submissions |o--o{ files : "đính kèm"
+    files ||--o| file_contents : "khi lưu trong DB"
     classes ||--o{ assessments : "đầu điểm"
     assessments ||--o{ scores : "có"
     enrollments ||--o{ scores : "đạt"
@@ -441,7 +442,7 @@ erDiagram
         string title
         string description
         timestamp due_at
-        decimal max_score
+        int max_score "1 đến 100"
         boolean allow_resubmit
         string status "DRAFT, PUBLISHED, CLOSED"
     }
@@ -450,33 +451,39 @@ erDiagram
         uuid org_id FK
         uuid assignment_id FK
         uuid enrollment_id FK
-        int attempt_no
+        int attempt_no "lần nộp, tăng dần"
         string content
-        boolean is_late
         timestamp submitted_at
         decimal score
         string feedback
+        timestamp graded_at
+        uuid graded_by FK "users"
         timestamp grade_published_at
     }
     files {
         uuid id PK
         uuid org_id FK
-        uuid assignment_id FK "NULL nếu không thuộc bài tập"
-        uuid submission_id FK "NULL nếu không thuộc bài nộp"
-        string storage_key UK "tên ngẫu nhiên, lưu ngoài DB"
-        string original_name
-        string content_type
-        bigint size_bytes
+        uuid assignment_id FK "nhiều nhất một trong ba cột"
+        uuid submission_id FK "khác NULL; cả ba NULL khi"
+        uuid material_id FK "tệp vừa tải lên, chưa dùng"
+        string storage_key UK "tên ngẫu nhiên"
+        string name
+        string type "PDF, JPEG, PNG, WEBP, DOC, DOCX"
+        int size_bytes
         uuid uploaded_by FK "users"
+    }
+    file_contents {
+        string storage_key PK
+        bytes content
     }
     materials {
         uuid id PK
         uuid org_id FK
         uuid class_id FK
-        uuid file_id FK
         string title
         string description
-        timestamp removed_at
+        string search_text "không dấu, để tìm kiếm"
+        uuid added_by FK "users"
     }
     assessments {
         uuid id PK
@@ -514,7 +521,11 @@ erDiagram
     }
 ```
 
-- `submissions`: `UNIQUE (assignment_id, enrollment_id, attempt_no)`; `scores`: `UNIQUE (assessment_id, enrollment_id)`.
+- `submissions`: `UNIQUE (assignment_id, enrollment_id)`; `scores`: `UNIQUE (assessment_id, enrollment_id)`.
+- Mỗi học sinh có một dòng `submissions` cho mỗi bài. Nộp lại thì thay nội dung, tăng `attempt_no` và xóa điểm chưa công bố, vì giáo viên chỉ chấm lần nộp cuối. Thời điểm và tên tệp của từng lần nộp còn trong nhật ký.
+- Không lưu cột "nộp muộn": nó được tính từ `submitted_at` và `due_at`, nên vẫn đúng khi giáo viên gia hạn.
+- Nội dung tệp nằm ngoài database, dưới tên `storage_key`. Nơi không có ổ đĩa lâu dài thì dùng `file_contents` ([deploy.md](../deploy.md)).
+- Gỡ tài liệu là xóa hẳn tệp; nhật ký giữ lại tên.
 - Điểm phải nằm trong khoảng 0 đến `max_score`, kiểm tra ở service.
 - Phụ huynh và học sinh chỉ thấy điểm, nhận xét khi thời điểm công bố khác NULL.
 

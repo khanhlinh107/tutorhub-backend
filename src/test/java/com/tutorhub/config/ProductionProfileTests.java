@@ -16,6 +16,7 @@ import java.nio.file.Path;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,6 +44,8 @@ class ProductionProfileTests {
 
     @TempDir
     private static Path website;
+    @TempDir
+    private static Path uploads;
 
     @LocalServerPort
     private int port;
@@ -59,6 +62,7 @@ class ProductionProfileTests {
         Files.createDirectory(website.resolve("assets"));
         Files.writeString(website.resolve("assets/app-1a2b.js"), "console.log('TutorHub')");
         registry.add("app.web-dir", website::toString);
+        registry.add("app.files.dir", uploads::toString);
     }
 
     @Test
@@ -140,6 +144,36 @@ class ProductionProfileTests {
         assertThat(json(get("/api/classes").header("Authorization", login(DemoData.TEACHER)))).hasSize(1);
         assertThat(json(get("/api/students").header("Authorization", login(DemoData.PARENT))).path("items")).hasSize(2);
         assertThat(json(get("/api/students").header("Authorization", login(DemoData.STUDENT))).path("items")).hasSize(1);
+    }
+
+    @Test
+    void sampleHomeworkIsThereInEveryState() throws Exception {
+        String teacher = login(DemoData.TEACHER);
+        JsonNode open = json(get("/api/assignments?status=PUBLISHED").header("Authorization", teacher));
+        assertThat(open.path("drafts").asInt()).isEqualTo(1);
+        assertThat(open.path("closed").asInt()).isEqualTo(1);
+        assertThat(open.path("items")).extracting(a -> a.path("overdue").asBoolean()).containsExactly(true, false);
+        assertThat(open.at("/items/0/submitted").asInt()).isEqualTo(16);
+        assertThat(open.at("/items/0/ungraded").asInt()).isEqualTo(9);
+
+        String student = login(DemoData.STUDENT);
+        String own = "/api/students/" + json(get("/api/students").header("Authorization", student))
+                .at("/items/0/id").asString();
+        JsonNode homework = json(get(own + "/assignments").header("Authorization", student));
+        assertThat(homework).extracting(a -> a.path("state").asString()).containsExactly("TODO", "SUBMITTED", "GRADED");
+        JsonNode handedIn = json(get(own + "/assignments/" + homework.at("/1/id").asString())
+                .header("Authorization", student));
+        for (JsonNode file : List.of(handedIn.at("/files/0"), handedIn.at("/work/files/1"),
+                json(get(own + "/materials").header("Authorization", student)).at("/items/0/file"))) {
+            HttpResponse<byte[]> content = http.send(get("/api/files/" + file.path("id").asString() + "/download")
+                    .header("Authorization", student).build(), HttpResponse.BodyHandlers.ofByteArray());
+            assertThat(content.statusCode()).isEqualTo(200);
+            assertThat(content.body()).hasSize(file.path("size").asInt()).hasSizeGreaterThan(10_000);
+        }
+        // The prod profile keeps files on the disk
+        try (Stream<Path> kept = Files.list(uploads)) {
+            assertThat(kept.count()).isGreaterThan(10);
+        }
     }
 
     private String login(String email) throws Exception {

@@ -1,6 +1,7 @@
 package com.tutorhub.studyclass.entity;
 
 import com.tutorhub.common.entity.BaseEntity;
+import com.tutorhub.common.time.BusinessTime;
 import com.tutorhub.student.entity.Student;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
@@ -73,6 +74,15 @@ public class Enrollment extends BaseEntity {
     /** Both dates are inclusive. */
     public boolean covers(LocalDate day) {
         return !day.isBefore(startDate) && (endDate == null || !day.isAfter(endDate));
+    }
+
+    /**
+     * Whether the student belongs to the class now, which opens its files. Leaving ends this at once, although the
+     * last day still counts for tuition.
+     */
+    public boolean isCurrent() {
+        return status == EnrollmentStatus.ACTIVE && covers(BusinessTime.today())
+                && studyClass.getStatus() != ClassStatus.DRAFT;
     }
 
     public StudyClass getStudyClass() {

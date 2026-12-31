@@ -79,12 +79,9 @@ public class StudentService {
     }
 
     public StudentDetail get(CurrentUser user, UUID id) {
-        StudentAccess.Scope scope = access.of(user);
-        Student student = students.findOne(scope.students().and((s, q, cb) -> cb.equal(s.get("id"), id)))
-                .orElseThrow(StudentService::notFound);
-        List<StudentEnrollment> history = enrollments
-                .findByOrgIdAndStudentIdOrderByStartDateDescCreatedAtDesc(user.orgId(), id).stream()
-                .filter(scope.enrollments()).map(StudentEnrollment::of).toList();
+        StudentAccess.VisibleStudent visible = access.require(user, id);
+        Student student = visible.student();
+        List<StudentEnrollment> history = visible.enrollments().stream().map(StudentEnrollment::of).toList();
         boolean owner = user.role() == Role.OWNER;
         return new StudentDetail(student.getId(), student.getCode(), student.getFullName(), student.getDateOfBirth(),
                 student.getStatus(), history, owner ? accounts.accountOf(student) : null,

@@ -39,6 +39,14 @@
   database, `ClassMonth` decides which lessons are charged, and `Billing` puts both together with prices and corrections of
   earlier months. The preview and the batch both use `Billing`, so what the owner checked is what gets issued.
   Lock order: organization (invoice and receipt numbers) → classes by id → invoice row.
+- Files (`file`): uploaded on their own first, then used by the id in a form, so each file shows its progress and can be tried
+  again. `FileType` recognises them by content. `FileService.replace` attaches them to an assignment, submission or material;
+  what was never used is deleted at the next upload. `FileStorage` keeps the content on disk or in the database and follows the
+  transaction: nothing stays after a rollback.
+- Homework and materials (`learning`): `AssignmentService` and `GradingService` are the side of the class, `HomeworkService` that
+  of the student and the parents, `FileAccess` decides who opens a file. An assignment is for the students who are in the class
+  on the day of its deadline. Lock order: class (when creating) → assignment; every change of an assignment, its work and its
+  grades locks the assignment row first.
 - Bank transfers (`tuition`, `integration`): `PaymentGateway` is the adapter of a payment service. It checks the signature and
   returns a `BankTransfer`; nothing else knows the format of a gateway. `SandboxGateway` is the only one so far.
   `ReconciliationService.receive` stores a transfer once and records it by itself only when it names exactly one issued

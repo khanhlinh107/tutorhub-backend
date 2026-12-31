@@ -12,6 +12,7 @@ import org.springframework.context.ApplicationContextInitializer;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.context.TestPropertySource;
 
 /**
  * Runs an {@link ApiTestSupport} class on a real PostgreSQL. Annotated classes share one application context
@@ -21,6 +22,7 @@ import org.springframework.test.context.ContextConfiguration;
 @Retention(RetentionPolicy.RUNTIME)
 @ActiveProfiles("postgres")
 @ContextConfiguration(initializers = PostgresTest.Server.class)
+@TestPropertySource(properties = "app.files.store=database")
 public @interface PostgresTest {
 
     class Server implements ApplicationContextInitializer<ConfigurableApplicationContext> {

@@ -16,5 +16,6 @@ Full backlog (T01–T58) lives in the project plan Google Sheet ("Task chi tiế
 | IOC 945 | Fee policies, monthly invoices and debts, FR09–FR10 (T23–T25) | Implemented and tested, screens included | `TuitionTests`; `InvoiceTests` on H2 and PostgreSQL; pictures in `tutorhub-frontend/docs/evidence/sprint5` |
 | IOC 946 | Payments by cash or transfer, receipts and VietQR, FR11 (T26, T28) | Implemented and tested, screens included | `PaymentTests` on H2 and PostgreSQL; `VietQrTests`; same pictures |
 | IOC 947 | Payment webhook on a test gateway, matching and different amounts, FR12 (T29, T30) | Implemented and tested, not submitted | `ReconciliationTests` on H2 and PostgreSQL, `InvoiceCodeTests`, `tutorhub-frontend/docs/evidence/sprint6/` |
+| IOC 948 | Homework, grading, class materials and the student portal, FR14–FR17 (T36, T37) | API implemented and tested; screens in progress | `AssignmentTests`, `SubmissionTests`, `MaterialTests`, `FileTests` on H2 and PostgreSQL |
 | PLAN | Free / Premium / Business plans ([design](../docs/design/plans.md)) | Activation, teacher, room, class and student limits and the Excel feature check implemented; the rest follows the sprints in the design. Scope change needs mentor approval | `docs/design/plans.md` |
 | T03 | Foundation ERD & Flyway migration | Accounts done in V2, students and classes in V3, admissions in V4 | |

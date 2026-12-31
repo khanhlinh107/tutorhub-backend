@@ -1,6 +1,19 @@
 # Changelog
 
 ## Unreleased
+- Homework (FR15, FR16): assignments with files, drafts and deadlines, handing in again, late work marked with the minutes,
+  grading with feedback, and grades that students see only after they are published.
+  Decision: one row per student and assignment. Handing in again replaces the work and removes a grade nobody has seen,
+  because the teacher only grades the last version. The planned row per attempt would keep files that nobody opens; the audit
+  log still has the time and the file names of every attempt.
+  Decision: an overdue assignment accepts work until the teacher closes it, but work that is already in can only be replaced
+  until the deadline.
+- Class materials (FR17) and files: only people of the class can download them, and leaving the class ends that at once. What
+  a student handed in stays readable for the student.
+  Decision: files go through the API instead of public or signed links, so every download checks the current permissions.
+  Decision: files are kept on disk, or in the database for hosts without a lasting disk (`APP_FILES_STORE`). A storage service
+  such as S3 would need another account; `FileStorage` is the place to add it.
+- Student portal (FR14): timetable, monthly attendance, homework and materials of one student.
 - Bank transfers (FR12): a webhook for payment notifications, automatic matching with invoices, a list of transfers for the
   owner to decide on, fetching lost notifications, and a test gateway that behaves like a real one.
   Decision: money is recorded without asking only when the transfer names exactly one issued invoice, pays exactly what is

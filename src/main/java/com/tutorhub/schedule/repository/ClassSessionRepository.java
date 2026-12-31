@@ -22,6 +22,13 @@ public interface ClassSessionRepository extends JpaRepository<ClassSession, UUID
     List<ClassSession> findStarting(UUID orgId, Instant from, Instant to);
 
     @EntityGraph(attributePaths = {"studyClass", "teacher.user", "room", "makeupOf"})
+    @Query("""
+            select s from ClassSession s
+            where s.orgId = :orgId and s.studyClass.id in :classIds and s.startsAt >= :from and s.startsAt < :to
+            order by s.startsAt, s.createdAt""")
+    List<ClassSession> findStartingIn(UUID orgId, Collection<UUID> classIds, Instant from, Instant to);
+
+    @EntityGraph(attributePaths = {"studyClass", "teacher.user", "room", "makeupOf"})
     Optional<ClassSession> findByIdAndOrgId(UUID id, UUID orgId);
 
     /** Lets a caller lock the class before loading the lesson. */

@@ -27,6 +27,8 @@ services:
       DB_NAME: tutorhub
       DB_USERNAME: tutorhub
       APP_FRONTEND_URL: https://${DOMAIN:?}
+    volumes:
+      - files:/app/data/files
 
   web:
     image: caddy:2-alpine
@@ -40,4 +42,5 @@ services:
 
 volumes:
   db:
+  files:
   caddy:

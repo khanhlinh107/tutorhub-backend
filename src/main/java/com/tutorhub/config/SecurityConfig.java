@@ -75,13 +75,18 @@ public class SecurityConfig {
                                 "/api/registrations/**", "/api/fee-policies", "/api/invoices/**", "/api/payments/**",
                                 "/api/payment-integration/**")
                         .hasRole("OWNER")
-                        .requestMatchers(HttpMethod.GET, "/api/students", "/api/students/*")
+                        .requestMatchers(HttpMethod.GET, "/api/students", "/api/students/*",
+                                "/api/students/*/lessons", "/api/students/*/attendance",
+                                "/api/students/*/assignments/**", "/api/students/*/materials", "/api/files/**")
                         .hasAnyRole("OWNER", "TEACHER", "PARENT", "STUDENT")
+                        .requestMatchers(HttpMethod.POST, "/api/files").hasAnyRole("OWNER", "TEACHER", "STUDENT")
+                        .requestMatchers(HttpMethod.POST, "/api/assignments/*/submissions").hasRole("STUDENT")
                         .requestMatchers(HttpMethod.GET, "/api/classes", "/api/classes/*", "/api/classes/*/enrollments")
                         .hasAnyRole("OWNER", "TEACHER")
                         .requestMatchers("/api/classes/*/schedules", "/api/classes/*/schedule-options",
                                 "/api/classes/*/sessions", "/api/classes/*/attendance", "/api/schedules/**",
-                                "/api/sessions/**")
+                                "/api/sessions/**", "/api/classes/*/assignments", "/api/assignments/**",
+                                "/api/submissions/**", "/api/classes/*/materials", "/api/materials/**")
                         .hasAnyRole("OWNER", "TEACHER")
                         .requestMatchers("/api/students/**", "/api/guardians/**", "/api/classes/**").hasRole("OWNER")
                         .requestMatchers("/api/**", "/actuator/**").denyAll()

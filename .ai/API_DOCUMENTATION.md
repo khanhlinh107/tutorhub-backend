@@ -66,6 +66,22 @@ project plan sheet, tab "API & Swagger".
 | GET | `/api/payments/reconciliation/{id}/invoices?q` | OWNER | Unpaid invoices for a transfer, at most 20. Without `q` those that owe exactly its amount; `q` searches code, student and guardian |
 | PATCH | `/api/payments/reconciliation/{id}` | OWNER | `{status: "MATCHED", invoiceId, amount}`, `{status: "REJECTED", reason}` or `{status: "PENDING"}` to take a rejection back; 409 `TRANSFER_ALREADY_HANDLED`, `REMAINING_CHANGED`, `INVOICE_NOT_ISSUED` |
 | POST | `/api/payments/reconciliation/sync` | OWNER | Fetches transfers of the last 30 days whose notification got lost → `{received, matched}` |
+| GET | `/api/students/{id}/lessons?from&to`, `/api/students/{id}/attendance?month=yyyy-MM` | OWNER, TEACHER, PARENT, STUDENT | Timetable with the student's attendance (at most 62 days); `{month, attended, total, late, percent}` |
+| POST | `/api/files` | OWNER, TEACHER, STUDENT | Multipart `file`: PDF, Word, JPG, PNG or WebP up to 10 MB → 201 `{id, name, type, size}`. Use the id in a form within a day; 400 `FILE_TYPE_NOT_ALLOWED`, 413 `FILE_TOO_LARGE` |
+| GET | `/api/files/{id}/download` | OWNER, TEACHER, PARENT, STUDENT | Only for members of the class, see [permissions](../docs/design/permissions.md) |
+| GET | `/api/assignments?status&classId&page&size` | OWNER, assigned TEACHER | One status with counts of all three; handed in, expected and ungraded per assignment |
+| GET | `/api/assignments/waiting` | same | Assignments with work nobody has graded |
+| POST | `/api/classes/{id}/assignments` | same | `{details: {title, description, dueAt, maxScore, allowResubmit, fileIds[]}, status: DRAFT \| PUBLISHED}`; `dueAt` is Vietnam local time |
+| GET, PATCH, DELETE | `/api/assignments/{id}` | same | Every student with their work; `{details?, status?}`; 409 `MAX_SCORE_LOCKED`, `ASSIGNMENT_HAS_WORK`, `CLASS_CLOSED` |
+| POST | `/api/assignments/{id}/grades/publish` | same | Shows all new grades to the students; 409 `NOTHING_TO_PUBLISH` |
+| GET | `/api/submissions/{id}` | same | What a student handed in |
+| PATCH | `/api/submissions/{id}/grade` | same | `{attemptNo, score, feedback}`; 409 `SUBMISSION_CHANGED` when the student handed in again, 400 `SCORE_ABOVE_MAX` |
+| GET | `/api/students/{id}/assignments`, `.../assignments/{assignmentId}` | OWNER, TEACHER, PARENT, STUDENT | Homework of one student: TODO, MISSED, SUBMITTED or GRADED. Scores only after they are published |
+| POST | `/api/assignments/{id}/submissions` | STUDENT | `{content, fileIds[], previousAttempt}`; 409 `ASSIGNMENT_CLOSED`, `RESUBMIT_NOT_ALLOWED`, `SUBMISSION_CHANGED`, 400 `EMPTY_SUBMISSION` |
+| GET | `/api/materials?classId&q&page&size` | OWNER, assigned TEACHER | Materials of the classes the caller works with |
+| POST | `/api/classes/{id}/materials` | same | `{title, description, fileId}` |
+| PATCH, DELETE | `/api/materials/{id}` | same | `{title, description}`; deleting removes the file for good |
+| GET | `/api/students/{id}/materials?classId&q&page&size` | OWNER, TEACHER, PARENT, STUDENT | Materials of the classes the student is in now |
 | GET | `/api/students/import/template` | OWNER, Premium | Empty `.xlsx` with instructions |
 | POST | `/api/students/import?preview` | OWNER, Premium | Multipart `file`. 200 `{imported, students, newGuardians, errors[{row, column, code, detail}]}`; any error means nothing was imported |
 | GET | `/api/public/{orgSlug}/classes` | Public | Organization name, open classes with free places and this month's price |

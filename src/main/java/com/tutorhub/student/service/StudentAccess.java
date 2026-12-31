@@ -1,13 +1,17 @@
 package com.tutorhub.student.service;
 
+import com.tutorhub.common.exception.NotFoundException;
 import com.tutorhub.common.security.CurrentUser;
 import com.tutorhub.student.entity.Student;
 import com.tutorhub.student.entity.StudentGuardian;
+import com.tutorhub.student.repository.StudentRepository;
 import com.tutorhub.studyclass.entity.ClassStatus;
 import com.tutorhub.studyclass.entity.Enrollment;
 import com.tutorhub.studyclass.repository.ClassTeacherRepository;
+import com.tutorhub.studyclass.repository.EnrollmentRepository;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
@@ -18,10 +22,30 @@ import org.springframework.stereotype.Component;
 @Component
 public class StudentAccess {
 
+    private final StudentRepository students;
+    private final EnrollmentRepository enrollments;
     private final ClassTeacherRepository classTeachers;
 
-    public StudentAccess(ClassTeacherRepository classTeachers) {
+    public StudentAccess(StudentRepository students, EnrollmentRepository enrollments,
+            ClassTeacherRepository classTeachers) {
+        this.students = students;
+        this.enrollments = enrollments;
         this.classTeachers = classTeachers;
+    }
+
+    /** One student with the enrollments the caller may read, newest first; otherwise 404. */
+    public VisibleStudent require(CurrentUser user, UUID studentId) {
+        Scope scope = of(user);
+        Student student = students.findOne(scope.students().and((s, q, cb) -> cb.equal(s.get("id"), studentId)))
+                .orElseThrow(() -> new NotFoundException("Student not found"));
+        return new VisibleStudent(student, enrollments
+                .findByOrgIdAndStudentIdOrderByStartDateDescCreatedAtDesc(user.orgId(), studentId).stream()
+                .filter(scope.enrollments()).toList());
+    }
+
+    /** The caller's own profile, or the children of a parent. */
+    public List<Student> all(CurrentUser user) {
+        return students.findAll(of(user).students());
     }
 
     public Scope of(CurrentUser user) {
@@ -70,5 +94,8 @@ public class StudentAccess {
     }
 
     public record Scope(Specification<Student> students, Predicate<Enrollment> enrollments) {
+    }
+
+    public record VisibleStudent(Student student, List<Enrollment> enrollments) {
     }
 }

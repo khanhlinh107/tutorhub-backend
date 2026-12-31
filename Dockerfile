@@ -4,7 +4,7 @@
 
 FROM node:24-alpine AS web
 # The commit of tutorhub-frontend that belongs to this version of the API
-ARG FRONTEND_REF=a13f8ec8ff1e9ee6fa485595827d3df82ca222d9
+ARG FRONTEND_REF=fc71983a2cd736a99218d5a27ae7c6589a685b8a
 WORKDIR /web
 ADD https://github.com/khanhlinh107/tutorhub-frontend.git#${FRONTEND_REF} .
 RUN npm ci && npm run build

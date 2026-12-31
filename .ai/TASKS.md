@@ -13,7 +13,7 @@ Full backlog (T01–T58) lives in the project plan Google Sheet ("Task chi tiế
 | IOC 942 | Timetable and make-up lessons, FR07 | Implemented and tested, screens included | `ScheduleTests` on H2 and PostgreSQL; pictures in `tutorhub-frontend/docs/evidence/sprint4` |
 | IOC 943 | Attendance, FR08 | Implemented and tested, screens included | `AttendanceTests` on H2 and PostgreSQL; same pictures |
 | IOC 944 | Deployment with HTTPS and mid-term demo (T52) | Prepared and tested in CI. Still open: a hosting account, the public address, and the mentor's feedback | [docs/deploy.md](../docs/deploy.md), [docs/demo-giua-ky.md](../docs/demo-giua-ky.md), [docs/feedback.md](../docs/feedback.md) |
-| IOC 945 | Fee policies, monthly invoices and debts, FR09–FR10 (T23–T25) | Backend implemented and tested; screens next | `TuitionTests`; `InvoiceTests` on H2 and PostgreSQL |
-| IOC 946 | Payments by cash or transfer, receipts and VietQR, FR11 (T26, T28) | Backend implemented and tested; screens next | `PaymentTests` on H2 and PostgreSQL; `VietQrTests` |
+| IOC 945 | Fee policies, monthly invoices and debts, FR09–FR10 (T23–T25) | Implemented and tested, screens included | `TuitionTests`; `InvoiceTests` on H2 and PostgreSQL; pictures in `tutorhub-frontend/docs/evidence/sprint5` |
+| IOC 946 | Payments by cash or transfer, receipts and VietQR, FR11 (T26, T28) | Implemented and tested, screens included | `PaymentTests` on H2 and PostgreSQL; `VietQrTests`; same pictures |
 | PLAN | Free / Premium / Business plans ([design](../docs/design/plans.md)) | Activation, teacher, room, class and student limits and the Excel feature check implemented; the rest follows the sprints in the design. Scope change needs mentor approval | `docs/design/plans.md` |
 | T03 | Foundation ERD & Flyway migration | Accounts done in V2, students and classes in V3, admissions in V4 | |

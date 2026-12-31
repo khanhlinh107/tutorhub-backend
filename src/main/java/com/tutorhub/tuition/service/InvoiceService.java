@@ -206,7 +206,7 @@ public class InvoiceService {
                 i.getCancelledAt(), names.get(i.getCancelledBy()), i.getCancelReason(),
                 received.stream().map(p -> new PaymentLine(p.getId(), p.getReceiptNo(), p.getMethod(), p.getAmount(),
                         p.getPaidOn(), p.getNote(), p.getStatus(), p.getCreatedAt(), names.get(p.getRecordedBy()),
-                        p.getCancelReason())).toList(),
+                        p.getEvent() != null, p.getCancelReason())).toList(),
                 owed ? transfer(i, remaining) : null);
     }
 

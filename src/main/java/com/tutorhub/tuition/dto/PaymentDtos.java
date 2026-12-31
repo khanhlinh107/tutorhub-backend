@@ -24,10 +24,12 @@ public final class PaymentDtos {
      * Money received for an invoice.
      *
      * @param recordedBy null when a bank transfer was matched automatically
+     * @param fromGateway the gateway reported the transfer behind it, which waits for a decision again after cancelling
      * @param cancelReason set when it was recorded by mistake
      */
     public record PaymentLine(UUID id, String receiptNo, PaymentMethod method, BigDecimal amount, LocalDate paidOn,
-            String note, PaymentStatus status, Instant recordedAt, String recordedBy, String cancelReason) {
+            String note, PaymentStatus status, Instant recordedAt, String recordedBy, boolean fromGateway,
+            String cancelReason) {
     }
 
     /** What a bank app needs to pay the rest of an invoice. {@code qr} is the text inside the VietQR code. */

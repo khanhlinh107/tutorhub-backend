@@ -171,6 +171,7 @@ public class ReconciliationTests extends TuitionTestSupport {
         assertThat(expect(200, match(owner, id, second, 300_000)).body().path("status").asString())
                 .isEqualTo("MATCHED");
         assertThat(detail(owner, first).path("state").asString()).isEqualTo("PAID");
+        assertThat(detail(owner, second).at("/payments/0/fromGateway").asBoolean()).isTrue();
         String payment = detail(owner, second).at("/payments/0/id").asString();
 
         // A cancelled payment gives the money back to the transfer
@@ -225,6 +226,7 @@ public class ReconciliationTests extends TuitionTestSupport {
         assertThat(rejected.path("rejectReason").asString()).isEqualTo("Đã ghi tay trước đó");
         assertThat(rejected.path("rejectedBy").asString()).isEqualTo("Nguyễn Văn Thử");
         assertThat(detail(owner, invoice).path("remaining").asInt()).isEqualTo(250_000);
+        assertThat(detail(owner, invoice).at("/payments/0/fromGateway").asBoolean()).isFalse();
 
         // Taking the rejection back asks again
         expectCode(409, "TRANSFER_ALREADY_HANDLED", match(owner, id, invoice, 250_000));

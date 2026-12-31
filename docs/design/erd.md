@@ -277,8 +277,11 @@ erDiagram
     }
 ```
 
+- **Trạng thái:** `schedules` và `class_sessions` đã tạo trong migration `V5` (thêm cột `cancel_reason`).
 - `attendance`: `UNIQUE (session_id, enrollment_id)`, nên lưu lại nhiều lần không tạo dòng trùng.
 - `class_sessions`: `UNIQUE (schedule_id, original_date)`, nên sinh buổi nhiều lần không bị trùng.
+- Mỗi dòng `schedules` là một thứ trong tuần. Đổi lịch thì kết thúc dòng cũ và tạo dòng mới; chỉ các buổi chưa điểm danh được thay. Buổi đã dời, đã hủy (nghỉ lễ) hoặc có buổi bù vẫn giữ nguyên.
+- Đóng lớp sẽ hủy các buổi chưa diễn ra.
 - Buổi bù trỏ về buổi gốc qua `makeup_of_session_id`. Buổi gốc có thể bị hủy (cả lớp học bù) hoặc vẫn diễn ra (chỉ học sinh vắng có phép học bù).
 - Trùng giáo viên hoặc phòng khi `starts_at < ends_at` của buổi kia và ngược lại, bỏ qua buổi đã hủy. Service khóa dòng giáo viên và phòng trước khi kiểm tra.
 

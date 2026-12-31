@@ -72,6 +72,11 @@ public class PlanService {
         }
     }
 
+    public boolean hasCenterFeature(Organization organization, Feature feature) {
+        return organization.getModel() == OrganizationModel.CENTER
+                && feature.includedIn(currentPlan(organization.getId()));
+    }
+
     /** Call before creating or reopening a class. {@code used} runs after the organization is locked. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void requireClassSlot(UUID orgId, LongSupplier used) {

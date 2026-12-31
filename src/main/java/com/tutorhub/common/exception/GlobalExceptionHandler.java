@@ -12,6 +12,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -31,7 +32,7 @@ public class GlobalExceptionHandler {
                 .map(fe -> new ApiError.FieldViolation(fe.getField(), fe.getDefaultMessage()))
                 .toList();
         ApiError body = new ApiError(400, "VALIDATION_ERROR", "Request validation failed",
-                req.getRequestURI(), OffsetDateTime.now(), violations);
+                req.getRequestURI(), OffsetDateTime.now(), violations, null);
         return ResponseEntity.badRequest().body(body);
     }
 
@@ -40,9 +41,9 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.BAD_REQUEST, "MALFORMED_REQUEST", "Request body is missing or malformed", req);
     }
 
-    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    @ExceptionHandler({MethodArgumentTypeMismatchException.class, MissingServletRequestParameterException.class})
     public ResponseEntity<ApiError> handleTypeMismatch(HttpServletRequest req) {
-        return build(HttpStatus.BAD_REQUEST, "MALFORMED_REQUEST", "A path or query value has the wrong format", req);
+        return build(HttpStatus.BAD_REQUEST, "MALFORMED_REQUEST", "A path or query value is missing or has the wrong format", req);
     }
 
     @ExceptionHandler({MissingServletRequestPartException.class, MultipartException.class})
@@ -62,7 +63,8 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<ApiError> handleApi(ApiException ex, HttpServletRequest req) {
-        return build(ex.getStatus(), ex.getCode(), ex.getMessage(), req);
+        return ResponseEntity.status(ex.getStatus()).body(new ApiError(ex.getStatus().value(), ex.getCode(),
+                ex.getMessage(), req.getRequestURI(), OffsetDateTime.now(), List.of(), ex.getDetails()));
     }
 
     /** Two requests raced past the service check; the database constraint stopped the second one. */

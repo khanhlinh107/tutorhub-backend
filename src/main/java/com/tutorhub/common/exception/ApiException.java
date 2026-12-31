@@ -7,11 +7,18 @@ public class ApiException extends RuntimeException {
 
     private final HttpStatus status;
     private final String code;
+    /** Data the client needs to explain the error, for example the lessons that overlap. */
+    private final transient Object details;
 
     public ApiException(HttpStatus status, String code, String message) {
+        this(status, code, message, null);
+    }
+
+    private ApiException(HttpStatus status, String code, String message, Object details) {
         super(message);
         this.status = status;
         this.code = code;
+        this.details = details;
     }
 
     public static ApiException badRequest(String code, String message) {
@@ -30,11 +37,19 @@ public class ApiException extends RuntimeException {
         return new ApiException(HttpStatus.CONFLICT, code, message);
     }
 
+    public static ApiException conflict(String code, String message, Object details) {
+        return new ApiException(HttpStatus.CONFLICT, code, message, details);
+    }
+
     public HttpStatus getStatus() {
         return status;
     }
 
     public String getCode() {
         return code;
+    }
+
+    public Object getDetails() {
+        return details;
     }
 }

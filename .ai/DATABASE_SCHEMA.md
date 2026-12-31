@@ -6,6 +6,7 @@
 | V2 | `V2__accounts_organizations_plans.sql` | `organizations`, `users`, `memberships`, `invitations`, `rooms`, `refresh_tokens`, `auth_tokens`, `audit_events`, `plans` (seeded), `subscriptions` |
 | V3 | `V3__students_classes_enrollments.sql` | `students`, `guardians`, `student_guardians`, `classes`, `class_teachers`, `enrollments`; `invitations.student_id`, `guardian_id` |
 | V4 | `V4__registration_requests.sql` | `registration_requests`; `classes.enrollment_open`, `enrollment_info` |
+| V5 | `V5__schedules_sessions.sql` | `schedules`, `class_sessions` |
 
 Target design for all modules: [docs/design/erd.md](../docs/design/erd.md);
 `plans` and `subscriptions` are in [docs/design/plans.md](../docs/design/plans.md).

@@ -36,6 +36,13 @@ project plan sheet, tab "API & Swagger".
 | POST, DELETE | `/api/classes/{id}/teachers`, `.../teachers/{teacherId}` | OWNER, Business center | Assign / unassign |
 | POST | `/api/classes/{id}/enrollments` | OWNER | `{studentId, startDate?}`; 409 `CLASS_FULL`, `ALREADY_ENROLLED` |
 | PATCH | `/api/classes/{id}/enrollments/{enrollmentId}` | OWNER | `{startDate}` or `{status: "WITHDRAWN", endDate?}` |
+| GET, POST | `/api/classes/{id}/schedules` | OWNER, assigned TEACHER | List running schedules; create `{daysOfWeek[], startTime, endTime, from, to, teacherId?, roomId?}` and all its lessons |
+| GET | `/api/classes/{id}/schedule-options` | same | Teachers and rooms a lesson may use |
+| PATCH | `/api/schedules/{id}` | same | `{from, change?: {dayOfWeek, startTime, endTime, teacherId?, roomId?}}`; without `change` the schedule stops. Returns `{created, removed, kept}` |
+| GET | `/api/sessions?from&to&classId`, `/api/sessions/{id}` | same | Lessons, at most 62 days. Dates and times are Vietnam local |
+| POST | `/api/classes/{id}/sessions` | same | Extra lesson `{date, startTime, endTime, teacherId?, roomId?}` |
+| PATCH | `/api/sessions/{id}` | same | `{slot}` moves, `{status: "CANCELLED", reason?}` cancels, `{status: "SCHEDULED"}` restores; 409 `SESSION_HELD` |
+| POST | `/api/sessions/{id}/makeup` | same | Make-up lesson; 409 `MAKEUP_EXISTS`, `MAKEUP_NOT_NEEDED` |
 | GET | `/api/students/import/template` | OWNER, Premium | Empty `.xlsx` with instructions |
 | POST | `/api/students/import?preview` | OWNER, Premium | Multipart `file`. 200 `{imported, students, newGuardians, errors[{row, column, code, detail}]}`; any error means nothing was imported |
 | GET | `/api/public/{orgSlug}/classes` | Public | Organization name, open classes and free places |
@@ -45,5 +52,8 @@ project plan sheet, tab "API & Swagger".
 | PATCH | `/api/registrations/{id}/decision` | OWNER | `{decision: APPROVE \| WAITLIST \| REJECT, studentId?, confirmNew?, startDate?, note?}`; 409 `STUDENT_MATCH_FOUND`, `REGISTRATION_DECIDED`, `CLASS_FULL`, `ALREADY_ENROLLED`, `PLAN_LIMIT_REACHED` |
 | GET | `/api/admin/organizations?page&size` | SUPER_ADMIN | Operational data only |
 | POST | `/api/admin/organizations/{id}/subscriptions` | SUPER_ADMIN | `{plan, months, note}` |
+
+A busy teacher, room or class answers 409 `SCHEDULE_CONFLICT` with `details: {conflicts[{kind, name, className, dayOfWeek,
+startTime, endTime, firstDate, count}], freeRooms[], freeTeachers[]}`; `className` is null when the caller may not see it.
 
 Errors use `ApiError`; clients should translate `code`, not `message`. Objects of another organization answer 404.

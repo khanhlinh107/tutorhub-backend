@@ -66,6 +66,9 @@ public class SecurityConfig {
                         .hasAnyRole("OWNER", "TEACHER", "PARENT", "STUDENT")
                         .requestMatchers(HttpMethod.GET, "/api/classes", "/api/classes/*", "/api/classes/*/enrollments")
                         .hasAnyRole("OWNER", "TEACHER")
+                        .requestMatchers("/api/classes/*/schedules", "/api/classes/*/schedule-options",
+                                "/api/classes/*/sessions", "/api/schedules/**", "/api/sessions/**")
+                        .hasAnyRole("OWNER", "TEACHER")
                         .requestMatchers("/api/students/**", "/api/guardians/**", "/api/classes/**").hasRole("OWNER")
                         .anyRequest().denyAll())
                 .addFilterBefore(new JwtAuthenticationFilter(jwt, access), UsernamePasswordAuthenticationFilter.class)

@@ -30,7 +30,9 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Classes and teacher assignments. A teacher reads only the classes assigned to them. */
@@ -45,10 +47,11 @@ public class ClassService {
     private final OrganizationService organizations;
     private final PlanService plans;
     private final AuditService audit;
+    private final ApplicationEventPublisher events;
 
     public ClassService(StudyClassRepository classes, ClassTeacherRepository classTeachers,
             EnrollmentRepository enrollments, MembershipRepository memberships, OrganizationService organizations,
-            PlanService plans, AuditService audit) {
+            PlanService plans, AuditService audit, ApplicationEventPublisher events) {
         this.classes = classes;
         this.classTeachers = classTeachers;
         this.enrollments = enrollments;
@@ -56,6 +59,7 @@ public class ClassService {
         this.organizations = organizations;
         this.plans = plans;
         this.audit = audit;
+        this.events = events;
     }
 
     public List<ClassResponse> list(CurrentUser user) {
@@ -92,6 +96,13 @@ public class ClassService {
                 .orElseThrow(ClassService::notFound);
     }
 
+    /** Locks the class before checking access, so the returned status stays true until the transaction ends. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public StudyClass lockVisible(CurrentUser user, UUID id) {
+        lock(user.orgId(), id);
+        return requireVisible(user, id);
+    }
+
     @Transactional
     public ClassResponse create(CurrentUser user, CreateClassRequest request) {
         ClassStatus status = request.status() == null ? ClassStatus.ACTIVE : request.status();
@@ -126,7 +137,11 @@ public class ClassService {
             studyClass.setDetails(details.name().strip(), details.subject().strip(), details.capacity());
         }
         if (request.status() != null) {
+            boolean closing = request.status() == ClassStatus.CLOSED && studyClass.getStatus() != ClassStatus.CLOSED;
             studyClass.setStatus(request.status());
+            if (closing) {
+                events.publishEvent(new ClassClosed(user, studyClass));
+            }
         }
         if (request.admissions() != null) {
             Admissions admissions = request.admissions();

@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+- Timetable (FR07): weekly schedules, extra lessons, moving, cancelling, restoring and make-up lessons. A busy teacher, room
+  or class is refused with the overlapping lessons and with free rooms and teachers.
+  Decision: lessons are stored rows, created with the schedule (at most one year). Changing a schedule replaces only what has
+  not been held and keeps cancelled holidays, moved lessons and make-up links. Closing a class cancels its later lessons.
+- `ApiError` has an optional `details` field; so far only `SCHEDULE_CONFLICT` uses it.
 - Online admissions (FR06): the owner opens a class for registration, families apply on `/enroll/{slug}` without an
   account and confirm by email, and the owner approves, waitlists or rejects.
   Decision: a request is hidden until its email link is opened, so the form cannot fill the list with fake requests or

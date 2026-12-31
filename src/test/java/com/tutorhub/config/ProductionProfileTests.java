@@ -127,6 +127,16 @@ class ProductionProfileTests {
         for (String state : List.of("PAID", "PARTIAL", "UNPAID")) {
             assertThat(invoices.at("/counts/" + state).asInt()).as(state).isPositive();
         }
+        // Transfers for the owner to decide on, and one whose notification got lost
+        JsonNode transfers = json(get("/api/payments/reconciliation").header("Authorization", owner));
+        assertThat(transfers.at("/counts/PENDING").asInt()).isEqualTo(2);
+        assertThat(transfers.at("/counts/MATCHED").asInt()).isGreaterThan(10);
+        assertThat(transfers.at("/items/0/invoice/state").asString()).isEqualTo("UNPAID");
+        assertThat(transfers.at("/items/0/invoice/remaining").asInt()).isNotEqualTo(transfers.at("/items/0/amount").asInt());
+        assertThat(transfers.at("/items/1/invoice").isNull()).isTrue();
+        JsonNode found = json(post("/api/payments/reconciliation/sync", Map.of()).header("Authorization", owner));
+        assertThat(found.path("received").asInt()).isEqualTo(1);
+        assertThat(found.path("matched").asInt()).isEqualTo(1);
         assertThat(json(get("/api/classes").header("Authorization", login(DemoData.TEACHER)))).hasSize(1);
         assertThat(json(get("/api/students").header("Authorization", login(DemoData.PARENT))).path("items")).hasSize(2);
         assertThat(json(get("/api/students").header("Authorization", login(DemoData.STUDENT))).path("items")).hasSize(1);

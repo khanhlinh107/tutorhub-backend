@@ -66,6 +66,8 @@ Khách chưa đăng nhập xem được bảng giá, lớp đang mở tuyển v�
 6. **Tìm đối tượng theo `id` và `org_id`**, rồi kiểm tra phạm vi lớp, con hoặc bản thân. Không đạt → `404`, để không lộ việc đối tượng có tồn tại hay không.
 7. **Kiểm tra giới hạn lớp, học sinh** khi tạo mới. Vượt → `409` với mã `PLAN_LIMIT_REACHED`.
 
+Cổng thanh toán báo tiền về `/api/webhooks/payments/{orgId}` mà không đăng nhập. Thông báo chỉ được nhận khi chữ ký khớp khóa của đúng đơn vị đó; sai chữ ký, đơn vị không tồn tại hay chưa kết nối đều trả về cùng một lỗi `401`.
+
 SUPER_ADMIN dùng JWT không có `org_id` và chỉ gọi được `/api/admin/**` cùng các API tài khoản, thông báo cá nhân. Muốn đổi đơn vị hoặc vai trò, người dùng gọi `/api/auth/switch-organization` để kiểm tra membership và nhận JWT mới.
 
 ## 4. Các ca kiểm thử bắt buộc
@@ -84,3 +86,4 @@ Dùng hai đơn vị A và B có dữ liệu giống nhau.
 | 8 | STUDENT xem điểm chưa công bố | Không có trong kết quả |
 | 9 | SUPER_ADMIN gọi API hồ sơ học sinh | `403` |
 | 10 | Giáo viên vừa bị khóa dùng JWT còn hạn | `403` |
+| 11 | Thông báo thanh toán ký bằng khóa của B gửi tới địa chỉ của A | `401`, không ghi gì |

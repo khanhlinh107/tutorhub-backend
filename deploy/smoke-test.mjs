@@ -127,6 +127,20 @@ await step('an unpaid invoice of the sample center has a VietQR code', async () 
   assert.match(invoice.transfer.qr, /^000201.*6304[0-9A-F]{4}$/)
 })
 
+await step('a payment notification with a wrong signature is refused', async () => {
+  const { webhookPath } = (await api('GET', '/payment-integration')).data
+  const response = await fetch(site + webhookPath, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Signature': '0'.repeat(64) },
+    body: JSON.stringify({ id: stamp, amount: 1000, content: 'HP', occurredAt: new Date().toISOString() }),
+  })
+  assert.equal(response.status, 401)
+  assert.equal((await response.json()).code, 'INVALID_SIGNATURE')
+  const matched = (await api('GET', '/payments/reconciliation?status=MATCHED&size=1')).data
+  assert(matched.total > 0, 'no transfer of the sample center was matched')
+  assert.equal(matched.items[0].unmatched, 0)
+})
+
 await step('closes the class', async () => {
   await api('PATCH', `/classes/${studyClass.id}`, { status: 'CLOSED' })
 })

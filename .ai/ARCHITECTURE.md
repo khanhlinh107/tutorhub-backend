@@ -39,6 +39,13 @@
   database, `ClassMonth` decides which lessons are charged, and `Billing` puts both together with prices and corrections of
   earlier months. The preview and the batch both use `Billing`, so what the owner checked is what gets issued.
   Lock order: organization (invoice and receipt numbers) → classes by id → invoice row.
+- Bank transfers (`tuition`, `integration`): `PaymentGateway` is the adapter of a payment service. It checks the signature and
+  returns a `BankTransfer`; nothing else knows the format of a gateway. `SandboxGateway` is the only one so far.
+  `ReconciliationService.receive` stores a transfer once and records it by itself only when it names exactly one issued
+  invoice, pays exactly what is owed and was not recorded by hand already. Everything else waits for the owner.
+  Lock order: organization → invoice row.
+- `ServerKeys` derives keys from `APP_JWT_SECRET` per purpose, so the key of the test gateway is neither stored nor shown.
+  A real gateway has its own secret, which must be stored encrypted.
 - Payments: what is owed is always computed as total minus confirmed payments; `payments.remaining_after` only repeats a
   receipt as it was printed. `VietQr` builds the QR text; the browser draws it.
 - Errors: `GlobalExceptionHandler` maps exceptions to `ApiError {status, code, message, path, timestamp, errors}`.

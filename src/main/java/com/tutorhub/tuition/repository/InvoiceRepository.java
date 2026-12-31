@@ -38,6 +38,9 @@ public interface InvoiceRepository extends JpaRepository<Invoice, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Invoice> findForUpdateByIdAndOrgId(UUID id, UUID orgId);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<Invoice> findForUpdateByOrgIdAndCode(UUID orgId, String code);
+
     /** Who already has a draft or an issued invoice for one month. */
     @Query("""
             select e.studyClass.id as classId, e.id as enrollmentId, i.status as status
@@ -124,6 +127,9 @@ public interface InvoiceRepository extends JpaRepository<Invoice, UUID> {
     /** Every invoice of one month with what has been paid. */
     @Query(BALANCES + "where i.orgId = :orgId and i.periodStart = :period order by i.code")
     List<Balance> findBalances(UUID orgId, LocalDate period);
+
+    @Query(BALANCES + "where i.orgId = :orgId and i.id in :ids")
+    List<Balance> findBalances(UUID orgId, Collection<UUID> ids);
 
     @Query(BALANCES + "where i.orgId = :orgId and s.id = :studentId order by i.periodStart desc, i.code desc")
     List<Balance> findBalancesOfStudent(UUID orgId, UUID studentId);

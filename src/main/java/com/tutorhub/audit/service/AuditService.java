@@ -22,10 +22,12 @@ public class AuditService {
         this.mapper = mapper;
     }
 
+    /** @param actor null for what the system does on its own */
     @Transactional(propagation = Propagation.MANDATORY)
     public void record(CurrentUser actor, UUID orgId, String action, String entityType, UUID entityId,
             Map<String, ?> before, Map<String, ?> after) {
-        events.save(new AuditEvent(orgId, actor.userId(), action, entityType, entityId, json(before), json(after)));
+        events.save(new AuditEvent(orgId, actor == null ? null : actor.userId(), action, entityType, entityId,
+                json(before), json(after)));
     }
 
     private String json(Map<String, ?> data) {

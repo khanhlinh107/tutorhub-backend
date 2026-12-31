@@ -127,3 +127,23 @@ Sprint 5 dùng bảng này làm dữ liệu cho kiểm thử tự động.
 | 4 | Buổi | 120.000 | 8 | 7 | 84.000 | 0 | **756.000** |
 | 5, tháng 3 | Tháng | 900.000 | 9 | 8 | 0 | 0 | **800.000** |
 | 5, tháng 4 | Tháng | 990.000 | 9 | 9 | 0 | +100.000 | **1.090.000** |
+
+## 7. Tiền chuyển khoản về phiếu nào?
+
+Cổng thanh toán báo từng giao dịch vào tài khoản. Hệ thống tìm mã phiếu trong nội dung chuyển khoản, không phân biệt chữ hoa, dấu cách hay phần chữ ngân hàng tự thêm.
+
+| Giao dịch | Hệ thống làm gì? |
+|---|---|
+| Có đúng một mã phiếu đã phát hành và đúng số tiền còn nợ | Ghi thu và tạo biên lai ngay |
+| Có mã phiếu nhưng khác số tiền còn nợ | Chờ chủ đơn vị: ghi phần đó vào phiếu, chọn phiếu khác hoặc từ chối |
+| Không có mã, hoặc có nhiều mã | Chờ chủ đơn vị chọn phiếu; gợi ý phiếu còn nợ đúng số tiền đó |
+| Phiếu đã đóng đủ hoặc đã hủy | Chờ chủ đơn vị |
+| Trùng số tiền với một lần chuyển khoản đã ghi tay cho phiếu đó | Chờ chủ đơn vị, vì có thể là cùng một khoản |
+| Đã nhận giao dịch này rồi | Bỏ qua |
+| Sai chữ ký | Từ chối, không lưu |
+
+- Một giao dịch trả được cho nhiều phiếu, ví dụ phụ huynh chuyển một lần cho hai con. Phần còn lại vẫn chờ xử lý.
+- Hủy khoản thu đến từ một giao dịch thì giao dịch đó quay lại trạng thái chờ.
+- Từ chối phải ghi lý do và có thể lấy lại.
+- Ngày thu là ngày tiền vào tài khoản, theo giờ Việt Nam.
+- TutorHub chỉ đọc giao dịch, không giữ tiền. MVP dùng cổng thử với giao dịch giả; cổng thật được chọn sau.

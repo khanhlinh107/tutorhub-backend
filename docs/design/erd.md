@@ -295,9 +295,10 @@ erDiagram
     invoices ||--o{ invoice_adjustments : "cộng hoặc trừ"
     invoices ||--o{ invoice_adjustments : "được điều chỉnh ở kỳ sau"
     invoices ||--o{ payments : "được trả bởi"
-    payment_events |o--o| payments : "tạo"
+    payment_events |o--o{ payments : "trả cho"
     organizations ||--o{ payment_events : "nhận"
-    organizations ||--o{ integrations : "cấu hình"
+    organizations ||--o{ integrations : "kết nối"
+    organizations ||--o{ sandbox_transfers : "giao dịch thử"
     organizations ||--o| reminder_settings : "có"
     invoices ||--o{ reminder_logs : "được nhắc"
 
@@ -352,7 +353,8 @@ erDiagram
         date paid_on
         string note
         string status "CONFIRMED, CANCELLED"
-        uuid recorded_by FK "users"
+        uuid recorded_by FK "users, NULL khi tự khớp"
+        uuid event_id FK "giao dịch ngân hàng, nếu có"
         timestamp cancelled_at
         string cancel_reason
     }
@@ -362,17 +364,25 @@ erDiagram
         string provider
         string provider_event_id
         decimal amount
-        string reference
-        json payload
-        string match_status "MATCHED, MISMATCHED, UNMATCHED"
+        string content "nội dung chuyển khoản"
+        timestamp occurred_at
+        uuid invoice_id FK "phiếu có mã trong nội dung"
+        string status "PENDING, MATCHED, REJECTED"
+        timestamp rejected_at
+        uuid rejected_by FK "users"
+        string reject_reason
     }
     integrations {
         uuid id PK
         uuid org_id FK
         string type "PAYMENT, ZALO_OA"
-        string provider
-        string encrypted_secret
-        string status "MOCK, CONNECTED, DISCONNECTED"
+        string provider "SANDBOX"
+    }
+    sandbox_transfers {
+        uuid id PK
+        uuid org_id FK
+        decimal amount
+        string content
     }
     reminder_settings {
         uuid id PK
@@ -401,7 +411,9 @@ erDiagram
 - Phiếu đã phát hành chỉ đổi được hạn đóng hoặc bị hủy kèm lý do.
 - `invoice_adjustments`: `UNIQUE (invoice_id, adjusts_invoice_id)`, số tiền khác 0.
 - **Còn nợ = `total_amount` − tổng `payments` có trạng thái CONFIRMED.** Không lưu số nợ thành cột. "Đóng một phần", "đã đóng", "quá hạn" cũng được suy ra khi đọc.
-- `payment_events`: `UNIQUE (org_id, provider, provider_event_id)`, nên webhook gửi lặp chỉ ghi một lần. Giao dịch chưa khớp phiếu nằm ở bảng này; dòng `payments` chỉ có khi tiền đã thuộc về một phiếu.
+- `payment_events`: `UNIQUE (org_id, provider, provider_event_id)`, nên webhook gửi lặp chỉ ghi một lần. Giao dịch chưa khớp phiếu nằm ở bảng này; dòng `payments` chỉ có khi tiền đã thuộc về một phiếu. Một giao dịch có thể trả cho nhiều phiếu; phần chưa khớp = `amount` − tổng `payments` CONFIRMED của giao dịch đó.
+- `integrations`: `UNIQUE (org_id, type)`. Khóa của cổng thử được suy ra từ khóa của máy chủ và `id` của kết nối, nên không lưu ở đâu. Cổng thật sẽ cần thêm cột lưu khóa đã mã hóa.
+- `sandbox_transfers` đóng vai ngân hàng của cổng thử: có giao dịch để hỏi lại khi thông báo bị mất.
 - `payments`: `UNIQUE (org_id, receipt_no)`. Khoản ghi sai được hủy kèm lý do, không bị xóa. `remaining_after` chỉ để in lại đúng biên lai cũ, không dùng để tính nợ.
 - `reminder_logs`: `UNIQUE (org_id, dedupe_key)`; khóa gồm phiếu, người nhận, mốc nhắc và kênh.
 

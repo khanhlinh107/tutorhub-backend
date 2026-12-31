@@ -13,7 +13,8 @@ public class AuditEvent extends BaseEntity {
     @Column(name = "org_id", updatable = false)
     private UUID orgId;
 
-    @Column(name = "actor_user_id", nullable = false, updatable = false)
+    /** Null for what the system does on its own, like matching a bank transfer. */
+    @Column(name = "actor_user_id", updatable = false)
     private UUID actorUserId;
 
     @Column(name = "action", nullable = false, updatable = false, length = 60)

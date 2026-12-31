@@ -57,7 +57,15 @@ project plan sheet, tab "API & Swagger".
 | GET | `/api/students/{id}/invoices` | OWNER | All invoices of a student, newest first |
 | POST | `/api/invoices/{id}/payments` | OWNER | `{method: CASH \| TRANSFER, amount, paidOn, note?, expectedRemaining}` → 201 receipt; 409 `REMAINING_CHANGED` when the debt is no longer `expectedRemaining`, 400 `PAYMENT_TOO_HIGH`, `INVALID_PAID_ON` |
 | GET | `/api/payments/{id}/receipt` | OWNER | The receipt, also of a cancelled payment |
-| PATCH | `/api/payments/{id}` | OWNER | `{status: "CANCELLED", reason}` for a payment recorded by mistake; 409 `PAYMENT_CANCELLED` |
+| PATCH | `/api/payments/{id}` | OWNER | `{status: "CANCELLED", reason}` for a payment recorded by mistake; 409 `PAYMENT_CANCELLED`. A bank transfer behind it waits for a decision again |
+| GET | `/api/payments?month=yyyy-MM&page&size` | OWNER | Money received in a month, by the day it was paid, with the total. `recordedBy` is null when a transfer was matched automatically |
+| POST | `/api/webhooks/payments/{orgId}` | Signature | Notification of the payment gateway, see below |
+| GET, PATCH | `/api/payment-integration` | OWNER | `{provider, webhookPath, connectedAt, lastTransferAt}`; `{connected: true \| false}` connects or disconnects the test gateway |
+| POST | `/api/payment-integration/test-transfers` | OWNER | Makes up a transfer: `{amount, content, delivery: ONCE \| TWICE \| LOST \| WRONG_SIGNATURE}` → `{results[]}`, one per notification sent; 409 `GATEWAY_NOT_CONNECTED` |
+| GET | `/api/payments/reconciliation?status&page&size` | OWNER | Bank transfers that are PENDING (default), MATCHED or REJECTED, with counts |
+| GET | `/api/payments/reconciliation/{id}/invoices?q` | OWNER | Unpaid invoices for a transfer, at most 20. Without `q` those that owe exactly its amount; `q` searches code, student and guardian |
+| PATCH | `/api/payments/reconciliation/{id}` | OWNER | `{status: "MATCHED", invoiceId, amount}`, `{status: "REJECTED", reason}` or `{status: "PENDING"}` to take a rejection back; 409 `TRANSFER_ALREADY_HANDLED`, `REMAINING_CHANGED`, `INVOICE_NOT_ISSUED` |
+| POST | `/api/payments/reconciliation/sync` | OWNER | Fetches transfers of the last 30 days whose notification got lost → `{received, matched}` |
 | GET | `/api/students/import/template` | OWNER, Premium | Empty `.xlsx` with instructions |
 | POST | `/api/students/import?preview` | OWNER, Premium | Multipart `file`. 200 `{imported, students, newGuardians, errors[{row, column, code, detail}]}`; any error means nothing was imported |
 | GET | `/api/public/{orgSlug}/classes` | Public | Organization name, open classes with free places and this month's price |
@@ -70,6 +78,11 @@ project plan sheet, tab "API & Swagger".
 
 A busy teacher, room or class answers 409 `SCHEDULE_CONFLICT` with `details: {conflicts[{kind, name, className, dayOfWeek,
 startTime, endTime, firstDate, count}], freeRooms[], freeTeachers[]}`; `className` is null when the caller may not see it.
+
+**Payment notifications.** The body is `{id, amount, content, occurredAt}` and the header `X-Signature` is its HMAC-SHA256 in
+hexadecimal, with the key of the connection. Answers: 200 `{result: MATCHED | PENDING | DUPLICATE}`; 401 `INVALID_SIGNATURE`, also
+for an unknown or unconnected organization; 400 `MALFORMED_REQUEST`; 413 `BODY_TOO_LARGE` over 16 KB. In `PATCH
+/api/payments/reconciliation/{id}` the `amount` is what the owner saw: the smaller of the unmatched part and the debt.
 
 Adding or removing lessons in a month with issued invoices answers 409 `PERIOD_ALREADY_ISSUED`. Amounts are whole VND.
 

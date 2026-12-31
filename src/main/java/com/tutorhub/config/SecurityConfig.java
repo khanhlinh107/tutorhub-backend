@@ -37,6 +37,8 @@ public class SecurityConfig {
     private static final String[] PUBLIC_PATHS = {
             "/api/health",
             "/api/public/**",
+            // The signature of a notification takes the place of a login
+            "/api/webhooks/**",
             "/actuator/health/**",
             "/v3/api-docs/**",
             "/swagger-ui/**",
@@ -70,7 +72,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("SUPER_ADMIN")
                         .requestMatchers("/api/organization/**", "/api/teachers/**", "/api/rooms/**",
-                                "/api/registrations/**", "/api/fee-policies", "/api/invoices/**", "/api/payments/**")
+                                "/api/registrations/**", "/api/fee-policies", "/api/invoices/**", "/api/payments/**",
+                                "/api/payment-integration/**")
                         .hasRole("OWNER")
                         .requestMatchers(HttpMethod.GET, "/api/students", "/api/students/*")
                         .hasAnyRole("OWNER", "TEACHER", "PARENT", "STUDENT")

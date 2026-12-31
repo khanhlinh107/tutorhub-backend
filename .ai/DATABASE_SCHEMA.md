@@ -9,6 +9,7 @@
 | V5 | `V5__schedules_sessions.sql` | `schedules`, `class_sessions` |
 | V6 | `V6__attendance.sql` | `attendance`; `class_sessions.attendance_version` |
 | V7 | `V7__tuition.sql` | `fee_policies`, `invoices`, `invoice_adjustments`, `payments`; `enrollments.discount_type`, `discount_value` |
+| V8 | `V8__payment_reconciliation.sql` | `integrations`, `payment_events`, `sandbox_transfers`; `payments.event_id`; `payments.recorded_by` and `audit_events.actor_user_id` may be null when the system acted |
 
 Target design for all modules: [docs/design/erd.md](../docs/design/erd.md);
 `plans` and `subscriptions` are in [docs/design/plans.md](../docs/design/plans.md).

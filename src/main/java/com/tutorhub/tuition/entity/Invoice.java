@@ -33,9 +33,6 @@ import java.util.UUID;
 @Table(name = "invoices")
 public class Invoice extends BaseEntity {
 
-    /** Length of the letters and the month in front of the running number, for example HP0127 in HP01270002. */
-    public static final int CODE_PREFIX_LENGTH = 6;
-
     @Column(name = "org_id", nullable = false, updatable = false)
     private UUID orgId;
 

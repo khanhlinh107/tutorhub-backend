@@ -11,6 +11,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.List;
 import java.util.UUID;
 
 /** All amounts are in VND. */
@@ -19,7 +20,12 @@ public final class PaymentDtos {
     private PaymentDtos() {
     }
 
-    /** Money received for an invoice. {@code cancelReason} is set when it was recorded by mistake. */
+    /**
+     * Money received for an invoice.
+     *
+     * @param recordedBy null when a bank transfer was matched automatically
+     * @param cancelReason set when it was recorded by mistake
+     */
     public record PaymentLine(UUID id, String receiptNo, PaymentMethod method, BigDecimal amount, LocalDate paidOn,
             String note, PaymentStatus status, Instant recordedAt, String recordedBy, String cancelReason) {
     }
@@ -43,10 +49,23 @@ public final class PaymentDtos {
     public record CancelPaymentRequest(@NotNull PaymentStatus status, @NotBlank @Size(max = 300) String reason) {
     }
 
-    /** {@code remainingAfter} is what was owed right after this payment, so a reprint shows the same number. */
+    /**
+     * @param remainingAfter what was owed right after this payment, so a reprint shows the same number
+     * @param recordedBy null when a bank transfer was matched automatically
+     */
     public record Receipt(UUID id, String receiptNo, PaymentStatus status, String organizationName, UUID invoiceId,
             String invoiceCode, YearMonth month, String className, String studentCode, String studentName,
             PaymentMethod method, BigDecimal amount, BigDecimal remainingAfter, LocalDate paidOn, String note,
             Instant recordedAt, String recordedBy, Instant cancelledAt, String cancelReason) {
+    }
+
+    /** {@code recordedBy} is null when a bank transfer was matched automatically. */
+    public record PaymentRow(UUID id, String receiptNo, LocalDate paidOn, PaymentMethod method, BigDecimal amount,
+            String recordedBy, UUID invoiceId, String invoiceCode, String className, String studentName) {
+    }
+
+    /** Confirmed payments of a month by the day the money was received; {@code total} counts and {@code amount} sums all of them. */
+    public record PaymentList(YearMonth month, BigDecimal amount, List<PaymentRow> items, int page, int size,
+            long total) {
     }
 }

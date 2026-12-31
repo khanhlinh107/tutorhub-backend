@@ -121,8 +121,8 @@ public class InvoiceBatchService {
         Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
         for (ClassBills c : prepared) {
             for (Bill bill : c.bills()) {
-                Invoice invoice = new Invoice(bill.enrollment(), month, code(month, ++number), request.dueDate(),
-                        bill.calculation());
+                Invoice invoice = new Invoice(bill.enrollment(), month, InvoiceCode.of(month, ++number),
+                        request.dueDate(), bill.calculation());
                 if (request.publish()) {
                     invoice.issue(user.userId(), now);
                 }
@@ -134,10 +134,6 @@ public class InvoiceBatchService {
                                 c.bills().size(), "total", c.total(), "dueDate", request.dueDate().toString()));
             }
         }
-    }
-
-    private static String code(YearMonth month, int number) {
-        return "HP%02d%02d%04d".formatted(month.getMonthValue(), month.getYear() % 100, number);
     }
 
     /** Tuition depends on what happened in the month, so it is calculated when the month is over. */

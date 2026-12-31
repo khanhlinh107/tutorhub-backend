@@ -1,6 +1,14 @@
 # Changelog
 
 ## Unreleased
+- Bank transfers (FR12): a webhook for payment notifications, automatic matching with invoices, a list of transfers for the
+  owner to decide on, fetching lost notifications, and a test gateway that behaves like a real one.
+  Decision: money is recorded without asking only when the transfer names exactly one issued invoice, pays exactly what is
+  owed, and the owner has not recorded the same amount by hand. A wrong guess would hide a debt; a question costs one click.
+  Decision: one transfer may pay several invoices, because parents of two children pay once. Cancelling such a payment gives
+  the money back to the transfer instead of losing it.
+  Decision: the planned columns for a secret and for the raw notification are left out. The key of the test gateway is derived
+  from the server's secret, and a stored notification would only repeat personal data. Both can come with a real gateway.
 - Tuition (FR09, FR10): prices per class from a month on, discounts per student, monthly invoices for many classes at once
   with a preview, drafts, corrections of earlier months, cancelling, and debts. The five examples of the design are tests.
   Decision: an invoice stores its own copy of the price, the discount and the lessons instead of pointing at a price version

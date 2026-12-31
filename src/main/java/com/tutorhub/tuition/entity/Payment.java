@@ -53,7 +53,13 @@ public class Payment extends BaseEntity {
     @Column(name = "status", nullable = false, length = 20)
     private PaymentStatus status;
 
-    @Column(name = "recorded_by", nullable = false, updatable = false)
+    /** The bank transfer this money came from, or null when it was recorded by hand. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "event_id", updatable = false)
+    private PaymentEvent event;
+
+    /** Null when a bank transfer was matched automatically. */
+    @Column(name = "recorded_by", updatable = false)
     private UUID recordedBy;
 
     @Column(name = "cancelled_at")
@@ -69,7 +75,7 @@ public class Payment extends BaseEntity {
     }
 
     public Payment(Invoice invoice, String receiptNo, PaymentMethod method, BigDecimal amount,
-            BigDecimal remainingAfter, LocalDate paidOn, String note, UUID userId) {
+            BigDecimal remainingAfter, LocalDate paidOn, String note, PaymentEvent event, UUID userId) {
         this.orgId = invoice.getOrgId();
         this.invoice = invoice;
         this.receiptNo = receiptNo;
@@ -78,6 +84,7 @@ public class Payment extends BaseEntity {
         this.remainingAfter = remainingAfter;
         this.paidOn = paidOn;
         this.note = note;
+        this.event = event;
         this.status = PaymentStatus.CONFIRMED;
         this.recordedBy = userId;
     }
@@ -119,6 +126,10 @@ public class Payment extends BaseEntity {
 
     public PaymentStatus getStatus() {
         return status;
+    }
+
+    public PaymentEvent getEvent() {
+        return event;
     }
 
     public UUID getRecordedBy() {
